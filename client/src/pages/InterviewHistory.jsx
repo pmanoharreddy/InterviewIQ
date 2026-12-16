@@ -57,6 +57,7 @@ function HistoryResults({ params, changePage, clear }) {
 
 export default function InterviewHistory() {
   const [search, setSearch] = useSearchParams();
+  const searchKey = search.toString();
   const q = (search.get("q") || "").slice(0, 80);
   const format = Object.hasOwn(formats, search.get("format")) ? search.get("format") : "";
   const page = /^[1-9]\d{0,5}$/.test(search.get("page")) ? Number(search.get("page")) : 1;
@@ -73,7 +74,7 @@ export default function InterviewHistory() {
         <h1>Interview history</h1>
         <Link to="/interview" className="ink-link">New interview →</Link>
       </div>
-      <form key={search.toString()} onSubmit={filter}>
+      <form key={`filters-${searchKey}`} onSubmit={filter}>
         <label>Search interviews
           <input type="search" name="q" defaultValue={q} placeholder="Role, difficulty or question" maxLength={80} />
         </label>
@@ -86,7 +87,7 @@ export default function InterviewHistory() {
         <button className="ink-link">Search</button>
         {(q || format) && <button className="quiet" type="button" onClick={() => setSearch({})}>Reset</button>}
       </form>
-      <HistoryResults key={search.toString()} params={{ q, format, page }} clear={() => setSearch({})}
+      <HistoryResults key={`results-${searchKey}`} params={{ q, format, page }} clear={() => setSearch({})}
         changePage={next => { setSearch({ q, format, page: String(next) }); window.scrollTo(0, 0); }} />
     </main>
   );
