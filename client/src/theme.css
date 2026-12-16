@@ -40,6 +40,7 @@ button { cursor: pointer; }
 .field-label { display: block; font-weight: 600; margin-bottom: 8px; font-size: 15px; }
 textarea, select, input[type="search"] { display: block; max-width: 100%; width: 100%; border: 1px solid #a4a798; border-radius: 3px; background: var(--sheet); color: var(--ink); font: 16px/1.5 var(--sans); padding: 10px 14px; }
 textarea { resize: vertical; min-height: 140px; padding: 16px; }
+.code-answer { font-family: var(--mono); tab-size: 4; }
 .page-message { max-width: 720px; margin: 64px auto; padding: 20px; line-height: 1.6; }
 .page-message p { margin-bottom: 16px; }
 .session-check { padding-block: clamp(28px, 5vw, 60px); }

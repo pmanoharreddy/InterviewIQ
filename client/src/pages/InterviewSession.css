@@ -12,7 +12,12 @@
 .answer-caption span, .submit-row span { color: var(--muted); font-size: 14px; font-weight: 400; }
 .submit-row { margin-top: 15px; }
 .session-paper .error { margin-top: 16px; }
-.code-answer { font-family: var(--mono); tab-size: 4; }
+.coding-session { width: min(1200px, calc(100% - 42px)); margin-top: 30px; }
+.session-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); gap: 36px; margin-bottom: 26px; }
+.session-split h2 { font-size: clamp(22px, 1.8vw, 27px); line-height: 1.42; }
+.solution-guide { border-top: 1px solid var(--line); color: var(--muted); }
+.solution-guide p { margin-top: 12px; line-height: 1.55; font-size: 15px; }
+@media (max-width: 900px) { .session-split { grid-template-columns: minmax(0, 1fr); gap: 18px; } }
 .previous-answers { border-top: 1px solid var(--line); margin-top: 35px; }
 .previous-answers summary { padding: 20px 0; font-weight: 600; cursor: pointer; }
 .previous-answers h3 { font: 500 21px/1.4 var(--serif); }

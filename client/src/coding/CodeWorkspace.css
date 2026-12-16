@@ -1,0 +1,51 @@
+.code-workspace { min-width: 0; align-self: start; border: 1px solid var(--line); border-radius: 5px; background: var(--sheet); overflow: hidden; }
+.code-tools, .editor-foot, .reset-note, .test-nav, .case-choices { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.code-tools { background: #19221b; padding: 11px 16px; color: #fcfaf0; border-bottom: 1px solid #424d42; }
+.code-tools select { background: #29352b; color: inherit; width: auto; border: 1px solid #536052; padding: 7px 10px; font: 500 14px var(--sans); }
+.code-tools select:focus-visible, .code-tools button:focus-visible { outline-color: #ffb692; outline-offset: 2px; }
+.code-tools button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 3px; font-size: 14px; padding: 9px 12px; }
+.code-tools button:disabled, .code-tests button:disabled { opacity: .55; cursor: default; }
+.code-reset { margin-left: auto; background: transparent; color: #e1e5d8; }
+.code-reset:hover { background: #364337; }
+.code-run { background: #dbeaab; color: #1b281c; font-weight: 650; min-width: 105px; }
+.code-run svg { fill: currentColor; }
+.code-run:hover { background: #f1ffc7; }
+.reset-note { padding: 8px 16px; color: var(--ink); font-size: 14px; }
+.solution-editor .cm-editor { height: clamp(265px, 34vh, 475px); }
+.solution-editor .cm-editor.cm-focused { box-shadow: inset 3px 0 #e79b73; }
+.solution-editor .cm-editor :focus-visible { outline: none; }
+.editor-foot { padding: 10px 18px; background: #202921; border-top: 1px solid #414a40; color: #c0c9bb; justify-content: space-between; font: 12px/1.35 var(--mono); }
+.code-tests { padding: 0 21px 22px; }
+.test-nav { border-bottom: 1px solid var(--line); font-size: 14px; gap: 20px; margin-bottom: 17px; }
+.test-nav button, .test-nav strong { border: 0; color: var(--muted); background: transparent; padding: 16px 0; }
+.test-nav button[aria-pressed=true], .test-nav strong { color: var(--ink); box-shadow: 0 2px 0 var(--accent); font-weight: 600; }
+.test-nav span { font-weight: 600; margin-left: auto; color: #336031; }
+.test-nav span:empty { display: none; }
+.test-nav .has-failure, .run-error { color: var(--accent-dark); }
+.case-choices { gap: 7px; }
+.case-choices button { border: 1px solid var(--line); border-radius: 3px; padding: 7px 10px; background: transparent; color: var(--muted); font-size: 13px; }
+.case-choices button[data-status="Passed"] { color: #335931; background: #ebefdf; }
+.case-choices button[data-status="Failed"] { color: #8c351e; background: #fbeae0; }
+.case-choices button[aria-pressed=true], .case-choices button:hover { border-color: currentColor; box-shadow: inset 0 -1px currentColor; color: var(--ink); }
+.case-data, .custom-case { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr)); gap: 15px; margin: 18px 0 0; }
+.case-data div:first-child { grid-column: span 1; }
+.case-data dt, .custom-case label, .run-logs { font: 500 13px var(--sans); color: var(--muted); }
+.case-data dd, .run-output, .run-error, .run-logs pre { font: 14px/1.6 var(--mono); margin: 6px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; max-height: 165px; overflow: auto; }
+.custom-case input { margin-top: 7px; background: var(--paper); border-radius: 3px; border: 1px solid #b0b3a4; width: 100%; padding: 11px; font: 14px var(--mono); color: var(--ink); }
+.run-error { background: #f9e7de; padding: 10px; margin-bottom: 14px; }
+.run-logs, .run-output { margin-top: 16px; }
+.run-logs pre, .run-output { color: var(--ink); background: var(--paper); padding: 10px; }
+@media (max-width: 600px) {
+  .code-tools { gap: 5px; padding: 10px; }
+  .code-tools select, .code-tools button { font-size: 13px; padding: 9px 6px; }
+  .code-run { min-width: 78px; }
+  .code-tools button { gap: 4px; }
+  .code-tests { padding-inline: 13px; }
+  .test-nav { gap: 0 14px; font-size: 13px; }
+  .test-nav span { padding: 8px 0; }
+  .case-data { grid-template-columns: 1fr 1fr; }
+  .case-data div:first-child { grid-column: 1 / -1; }
+  .editor-foot .run-shortcut { display: none; }
+  .custom-case { grid-template-columns: 1fr; }
+  .custom-case input { font-size: 16px; }
+}

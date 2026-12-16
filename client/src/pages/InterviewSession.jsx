@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useOutletContext } from "react-router-dom";
 import { api, requestError } from "../config";
 import { settingsFor, titleFor } from "../interviews";
+import { activeCode, interviewAnswer } from "../coding/solution";
 import "./InterviewSession.css";
+
+const CodeWorkspace = lazy(() => import("../coding/CodeWorkspace"));
 
 export default function InterviewSession() {
   const { state } = useLocation();
@@ -22,6 +25,11 @@ export default function InterviewSession() {
     conversation = [], followUp = false, evaluationPending = false, interviewId } = session;
   const settings = settingsFor(session);
   const busy = Boolean(status);
+  const isCoding = settings.interviewType === "DSA" && !evaluationPending;
+  const coding = session.coding || {};
+  const submission = interviewAnswer(session);
+  const tooLong = submission.length > 12000;
+  const canSubmit = evaluationPending || (submission.trim().length > 0 && !tooLong);
 
   async function evaluate(turns, signal) {
     setStatus("Preparing feedback on your answers…");
@@ -38,7 +46,7 @@ export default function InterviewSession() {
 
   async function submit(event) {
     event.preventDefault();
-    if (request.current || (!evaluationPending && !answer.trim())) return;
+    if (request.current || !canSubmit) return;
     const controller = new AbortController();
     request.current = controller;
     setError("");
@@ -49,13 +57,14 @@ export default function InterviewSession() {
       }
       setStatus("Reviewing your answer…");
       const { data } = await api.post("/interview/answer", {
-        ...settings, currentQuestion, answer, questionNumber, followUp, conversation,
+        ...settings, currentQuestion, answer: submission, questionNumber, followUp, conversation,
         resumeText: session.resumeText,
       }, { signal: controller.signal, timeout: 110000 });
 
-      const turns = [...conversation, { question: currentQuestion, answer, questionNumber, followUp }];
+      const turns = [...conversation, { question: currentQuestion, answer: submission, questionNumber, followUp }];
       if (data.type === "END_INTERVIEW") {
-        saveDraft({ ...session, conversation: turns, answer: "", evaluationPending: true });
+        saveDraft({ ...session, conversation: turns, answer: "", evaluationPending: true,
+          coding: undefined, previousCode: undefined });
         await evaluate(turns, controller.signal);
         return;
       }
@@ -66,6 +75,8 @@ export default function InterviewSession() {
         ...session, conversation: turns, answer: "", currentQuestion: data.nextQuestion,
         questionNumber: data.type === "NEXT_QUESTION" ? questionNumber + 1 : questionNumber,
         followUp: data.type === "FOLLOW_UP",
+        coding: isCoding && data.type === "FOLLOW_UP" ? coding : coding.language ? { language: coding.language } : undefined,
+        previousCode: isCoding && data.type === "FOLLOW_UP" ? activeCode(coding) : undefined,
       });
       heading.current?.focus();
       window.scrollTo(0, 0);
@@ -80,7 +91,7 @@ export default function InterviewSession() {
   }
 
   return (
-    <main className="session-paper">
+    <main className={isCoding ? "session-paper coding-session" : "session-paper"}>
       <div className="session-head">
         <div>
           <h1>{titleFor(session)}</h1>
@@ -93,20 +104,31 @@ export default function InterviewSession() {
           <span className={index < questionNumber ? "filled" : ""} key={index} />
         ))}
       </div>
-      <form onSubmit={submit}>
+      <div className={isCoding ? "session-split" : undefined}>
         <div aria-live="polite">
           <p className="session-position">Question {questionNumber} of {settings.totalQuestions}{followUp && " · Follow-up"}</p>
           <h2 ref={heading} tabIndex={-1}>{evaluationPending ? "Your answers are ready for review." : currentQuestion}</h2>
+          {isCoding && <div className="solution-guide">
+            <p>Write a function named <code>solve</code> that returns your answer. Supply one JSON value as input. For multiple arguments, use an array or object.</p>
+            <p>Runs are local. Submitting sends your solution and explanation for feedback. Python supports a subset of the language.</p>
+            {followUp && <p>Your previous code is here for reference. Explain your reasoning or change the code to submit a revision.</p>}
+          </div>}
         </div>
+        {isCoding && <Suspense fallback={<p role="status">Opening the editor…</p>}>
+          <CodeWorkspace key={conversation.length} draft={coding} disabled={busy}
+            onChange={next => saveDraft({ ...session, coding: next })} />
+        </Suspense>}
+      </div>
+      <form onSubmit={submit}>
         {!evaluationPending && (
           <>
             <div className="answer-caption">
-              <label htmlFor="interview-answer">Your answer</label>
-              <span>{answer.trim() ? answer.trim().split(/\s+/).length : 0} words</span>
+              <label htmlFor="interview-answer">{isCoding ? "Explain your approach" : "Your answer"}</label>
+              <span>{isCoding ? submission.length + " / 12000 characters" : (answer.trim() ? answer.trim().split(/\s+/).length : 0) + " words"}</span>
             </div>
-            <textarea id="interview-answer" rows={8} maxLength={12000}
-              readOnly={busy} value={answer} className={session.interviewType === "DSA" ? "code-answer" : ""}
-              placeholder={session.interviewType === "DSA" ? "Write your approach or pseudocode…" : "Take a moment to think, then write your answer…"}
+            <textarea id="interview-answer" rows={isCoding ? 4 : 8} maxLength={12000}
+              readOnly={busy} value={answer}
+              placeholder={isCoding ? "Explain your choices, edge cases, or complexity. You can also submit pseudocode here." : "Take a moment to think, then write your answer…"}
               onChange={event => saveDraft({ ...session, answer: event.target.value })}
               onKeyDown={event => {
                 if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
@@ -116,11 +138,12 @@ export default function InterviewSession() {
               }} />
           </>
         )}
+        {tooLong && <p role="alert" className="error">Shorten the combined code and explanation to 12,000 characters.</p>}
         {error && <p role="alert" className="error">{error}</p>}
         <div className="submit-row">
           <span role="status">{status || (storageAvailable
             ? "Draft saved in this tab" : "Storage unavailable. Keep this page open.")}</span>
-          <button className="ink-link" disabled={busy || (!evaluationPending && !answer.trim())}>
+          <button className="ink-link" disabled={busy || !canSubmit}>
             {evaluationPending ? "Get feedback" : "Submit answer →"}
           </button>
         </div>
@@ -129,7 +152,7 @@ export default function InterviewSession() {
         <details className="previous-answers">
           <summary>Previous answers ({conversation.length})</summary>
           {conversation.map((turn, index) => (
-            <div key={index}><h3>{turn.question}</h3><p>{turn.answer}</p></div>
+            <div key={index}><h3>{turn.question}</h3><p className={settings.interviewType === "DSA" ? "code-answer" : ""}>{turn.answer}</p></div>
           ))}
         </details>
       )}

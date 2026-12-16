@@ -49,7 +49,10 @@ export default function Dashboard() {
     <main className="journal wrap">
       <div className="spread-heading">
         <h1>Practice journal</h1>
-        <Link to="/interview" className="ink-link">New interview <span aria-hidden="true">→</span></Link>
+        <div className="journal-actions">
+          <Link to="/coding" className="quiet">Coding practice</Link>
+          <Link to="/interview" className="ink-link">New interview <span aria-hidden="true">→</span></Link>
+        </div>
       </div>
       <ResumeDraft />
       {!dashboard && !error && <p className="journal-status" role="status">Loading your scores…</p>}

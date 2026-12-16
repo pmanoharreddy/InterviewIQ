@@ -279,7 +279,8 @@ CRITICAL REQUIREMENTS:
    - Clearly explain the task
    - Clearly state what needs to be computed or returned
    - Include all necessary conditions for understanding
-   - Mention input format if relevant
+   - Specify a single JSON input and the JSON value the solution should return.
+   - For multiple inputs, describe one object and name each key. Represent trees and graphs with arrays or objects.
 
 3. STYLE:
    - Resemble real Google, Meta, Amazon, Microsoft, or D.E. Shaw interviews
@@ -400,7 +401,7 @@ async function generateFollowUpQuestion(
     const guidance = {
         Technical: "Ask about a concrete engineering decision or concept relevant to the selected role. Avoid coding puzzles.",
         HR: "Ask for a real example of teamwork, conflict, motivation or delivery. Probe for the candidate's own actions or outcome.",
-        DSA: "A new topic must be a complete, self-contained coding problem with input and expected output. Probe a missing step, complexity, optimization or edge case only if relevant.",
+        DSA: "A new topic must be a complete coding problem with one JSON input and a clear JSON return value. Group multiple inputs into an object with named keys. Probe a missing step, complexity, optimization or edge case only if relevant.",
         Resume: "Use only the supplied resume. Prioritize projects, decisions, challenges and results, then skills. A follow-up must stay with the current project.",
     };
     const lastTopic = questionNumber === totalQuestions;

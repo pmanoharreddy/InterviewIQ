@@ -53,7 +53,7 @@ function Transcript({ interview }) {
           </summary>
           <div className="answer-copy">
             <h3>Your answer</h3>
-            <p>{turn.answer}</p>
+            <p className={interview.interviewType === "DSA" ? "code-answer" : ""}>{turn.answer}</p>
             {interview.answerNotes?.[index] && (
               <div className="answer-note">
                 <h3>Coaching note</h3>

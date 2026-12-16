@@ -15,6 +15,7 @@ export const questions = [
   },
   {
     format: "Algorithms",
+    problem: "word",
     prompt: "How would you find the first repeated word in a long document?",
     hint: "Clarify whether ‘first’ means the earliest second occurrence or the earliest original word.",
     checks: ["Define word boundaries and case", "Explain the data structure", "State time and space costs"],
@@ -43,6 +44,7 @@ export const questions = [
   },
   {
     format: "Algorithms",
+    problem: "rooms",
     prompt: "Given meeting time ranges, how would you find the fewest rooms needed?",
     hint: "Try sorting the events where the number of rooms in use changes.",
     checks: ["Clarify equal start and end times", "Track peak overlap", "Explain the cost of sorting"],

@@ -14,16 +14,17 @@ const difficultyLevels = ["Easy", "Medium", "Hard"];
 const descriptions = {
   Technical: "Explain design choices, debug problems and discuss trade-offs in your role.",
   HR: "Use real stories to show how you work with people and make decisions.",
-  DSA: "Walk through an algorithm, test edge cases and reason about complexity.",
+  DSA: "Run JavaScript or Python in the editor, test your own inputs and explain your approach.",
   Resume: "Answer questions about your projects, decisions and contributions.",
 };
 
 export default function Interview() {
-  const { state } = useLocation();
+  const { state, search } = useLocation();
   const navigate = useNavigate();
   const { draft, saveDraft } = useOutletContext();
   const [settings, setSettings] = useState(() => ({
-    interviewType: "Technical", role: "", experience: "Fresher",
+    interviewType: new URLSearchParams(search).get("format") === "DSA" ? "DSA" : "Technical",
+    role: "", experience: "Fresher",
     difficulty: "Medium", totalQuestions: 10, ...state?.settings,
   }));
   const [resume, setResume] = useState(null);
@@ -102,6 +103,7 @@ export default function Interview() {
             ))}
           </div>
           <p className="format-hint">{descriptions[settings.interviewType]}</p>
+          {settings.interviewType === "DSA" && <Link className="quiet" to="/coding">Practice with built-in tests →</Link>}
           {settings.interviewType === "Technical" && select("role", "Target role", roles)}
           {settings.interviewType === "Resume" && (
             <div className="resume-input">

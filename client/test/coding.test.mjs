@@ -1,0 +1,128 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { problems } from "../src/coding/problems.js";
+import { customCase, interviewAnswer, starter } from "../src/coding/solution.js";
+import { runJavaScript } from "../src/coding/javascript.js";
+import { pythonRunner } from "../src/coding/python.js";
+import { resultFor } from "../src/coding/run.js";
+
+const solutions = {
+  repeat: "const seen = new Set(); for(const n of x) {if(seen.has(n)) return n; seen.add(n)} return null",
+  word: "const seen = new Set(); for(const w of x.toLowerCase().match(/[a-z]+/g)||[]) {if(seen.has(w)) return w; seen.add(w)} return ''",
+  brackets: "const s=[]; for(const c of x) {const i=')]}'.indexOf(c); if(i<0)s.push(c); else if(s.pop()!=='([{'.at(i))return false} return !s.length",
+  rooms: "return Math.max(0,...x.map(([t])=>x.filter(([a,b])=>a<=t&&b>t).length))",
+  products: "return x.map((_,i)=>x.reduce((p,n,j)=>i===j?p:p*n,1))",
+  histogram: "let max=0; for(let i=0;i<x.length;i++){let h=x[i];for(let j=i;j<x.length;j++){h=Math.min(h,x[j]);max=Math.max(max,h*(j-i+1))}}return max",
+};
+
+test("every example and edge case agrees with a reference implementation", async () => {
+  for (const problem of problems) {
+    for (const sample of problem.cases) {
+      const code = "function solve(x) {" + solutions[problem.id] + "}";
+      const raw = await runJavaScript(code, sample.input);
+      assert.equal(resultFor(sample, raw).passed, true, problem.id + JSON.stringify(sample.input));
+    }
+  }
+});
+
+test("JavaScript isolates cases, limits logs, and reports syntax and timeout errors", async () => {
+  const code = 'function solve(x) {console.log("a".repeat(5000));globalThis.n=(globalThis.n||0)+1;return [typeof document,typeof fetch,n,x]}';
+  for (let i = 0; i < 2; i++) {
+    const result = await runJavaScript(code, "a quoted \"value\"");
+    assert.deepEqual(result.value, ["undefined", "undefined", 1, 'a quoted "value"']);
+    assert.equal(result.logs.length, 4096);
+  }
+  await assert.rejects(runJavaScript("function solve(", null), /SyntaxError/);
+  await assert.rejects(runJavaScript("function solve(){return [0/0]}", null), /finite/);
+  await assert.rejects(runJavaScript("function solve(){return new Set()}", null), /JSON/);
+  await assert.rejects(runJavaScript("function solve(){ while(true){} }", null), /Time limit/);
+});
+
+const pythonSolutions = {
+  repeat: `seen = set()
+    for n in x:
+        if n in seen:
+            return n
+        seen.add(n)
+    return None`,
+  word: `seen = set()
+    word = ""
+    for c in x.lower() + " ":
+        if "a" <= c <= "z":
+            word += c
+        elif word:
+            if word in seen:
+                return word
+            seen.add(word)
+            word = ""
+    return ""`,
+  brackets: `stack = []
+    pairs = {")": "(", "]": "[", "}": "{"}
+    for c in x:
+        if c in pairs:
+            if not stack or stack.pop() != pairs[c]:
+                return False
+        else:
+            stack.append(c)
+    return not stack`,
+  rooms: `count = 0
+    for t, end in x:
+        count = max(count, len([1 for a, b in x if a <= t < b]))
+    return count`,
+  products: `result = []
+    product = 1
+    for n in x:
+        result.append(product)
+        product *= n
+    product = 1
+    for i in range(len(x)-1, -1, -1):
+        result[i] *= product
+        product *= x[i]
+    return result`,
+  histogram: `area = 0
+    for i in range(len(x)):
+        h = x[i]
+        for j in range(i, len(x)):
+            h = min(h, x[j])
+            area = max(area, h * (j-i+1))
+    return area`,
+};
+
+test("Python runs every example and edge case, captures prints and reports errors", async () => {
+  const runner = await pythonRunner(new AbortController().signal);
+  try {
+    for (const problem of problems) {
+      const code = "def solve(x):\n    print(len(x))\n    " + pythonSolutions[problem.id];
+      for (const sample of problem.cases) {
+        const raw = await runner.run(code, sample.input);
+        assert.equal(resultFor(sample, raw).passed, true, problem.id + JSON.stringify(sample.input));
+        assert.equal(raw.logs.trim(), String(sample.input.length));
+      }
+    }
+    const input = { items: [1, 2, 3] };
+    const raw = await runner.run("def solve(x):\n    return {'n': len(x['items'])}", input);
+    assert.equal(resultFor({ input, expected: { n: 3 } }, raw).passed, true);
+    await assert.rejects(runner.run("def solve(x):\n    return 1/0", 1), /zero/i);
+  } finally {
+    await runner.close();
+  }
+});
+
+test("custom tests distinguish missing expectations and null, rejecting invalid input", () => {
+  assert.equal(resultFor(customCase({ input: "42" }), { value: 42 }).passed, null);
+  assert.equal(resultFor(customCase({ expected: "null" }), { value: null }).passed, true);
+  assert.equal(resultFor(customCase({ expected: "[1,2]" }), { value: [2, 1] }).passed, false);
+  assert.equal(resultFor(customCase({ expected: '{"a":1,"b":2}' }), { value: { b: 2, a: 1 } }).passed, true);
+  assert.throws(() => customCase({ input: "[123" }), /valid JSON/);
+  assert.throws(() => resultFor({ expected: null }, { value: Infinity }), /finite/);
+});
+
+test("submitting includes the chosen solution once, omits test input and preserves explanation-only answers", () => {
+  const session = { interviewType: "DSA", answer: "Linear time.", coding: { language: "python", input: "private", javascript: "unused" } };
+  session.coding.python = starter("python");
+  assert.equal(interviewAnswer(session), session.answer);
+  session.coding.python = "def solve(x):\n    return sum(x)";
+  assert.equal(interviewAnswer(session), "Python solution\n" + session.coding.python + "\n\nExplanation\nLinear time.");
+  assert.equal(interviewAnswer({ ...session, previousCode: session.coding.python }), session.answer);
+  assert.equal(interviewAnswer({ ...session, interviewType: "HR" }), session.answer);
+});

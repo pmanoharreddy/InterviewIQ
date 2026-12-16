@@ -43,6 +43,7 @@ export default function QuickPractice() {
           <section>
             <div className="file-meta"><span>{item.format}</span><span>{current + 1} / {questions.length}</span></div>
             <h2 ref={prompt} tabIndex={-1} aria-live="polite">{item.prompt}</h2>
+            {item.problem && <Link className="quiet" to={"/coding?problem=" + item.problem}>Solve in the code editor →</Link>}
             <label className="field-label" htmlFor="draft">Your answer</label>
             <textarea id="draft" value={draft.answer} rows={7} placeholder="How would you answer in an interview?"
               onChange={e => update({ answer: e.target.value })} />

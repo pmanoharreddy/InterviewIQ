@@ -10,6 +10,7 @@ export default function Navbar() {
           <a href="#features">Practice formats</a>
           <a href="#how-it-works">How it works</a>
         </div>
+        <Link to="/coding" className="coding-link">Coding</Link>
         <Link className="sign-in-link" to="/login">Sign in <span aria-hidden="true">↗</span></Link>
       </nav>
     </header>

@@ -1,5 +1,5 @@
 import { BrowserRouter, Link, Routes, Route, useLocation } from "react-router-dom";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
@@ -12,6 +12,8 @@ import InterviewDetails from "./pages/InterviewDetails";
 import QuickPractice from "./pages/QuickPractice";
 import ProtectedRoute from "./components/ProtectedRoute";
 import PublicRoute from "./components/PublicRoute";
+
+const Coding = lazy(() => import("./pages/Coding"));
 
 function ScrollToPage() {
   const { pathname, hash } = useLocation();
@@ -30,6 +32,7 @@ export default function App() {
         <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
         <Route path="/signup" element={<PublicRoute><Signup /></PublicRoute>} />
         <Route path="/practice" element={<QuickPractice />} />
+        <Route path="/coding" element={<Suspense fallback={<p className="page-message" role="status">Opening coding practice…</p>}><Coding /></Suspense>} />
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/interview" element={<Interview />} />

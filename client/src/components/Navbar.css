@@ -5,8 +5,16 @@
 .masthead-links a:hover, .sign-in-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 .sign-in-link { padding: 8px 0 8px 28px; border-left: 1px solid var(--line); font-weight: 650; }
 .sign-in-link span { color: var(--accent); margin-left: 5px; }
-@media (max-width: 640px) {
-  .masthead-inner { min-height: 66px; justify-content: space-between; }
+.coding-link { font-size: 15px; text-decoration: none; }
+.coding-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 840px) {
+  .masthead-inner { min-height: 66px; justify-content: space-between; gap: 12px; }
   .masthead-links { display: none; }
+  .coding-link { margin-left: auto; }
   .sign-in-link { border: 0; padding-inline: 0; }
+}
+@media (max-width: 410px) {
+  .masthead-inner .wordmark { font-size: 21px; gap: 7px; }
+  .masthead-inner .sign-in-link span { display: none; }
+  .coding-link, .masthead-inner .sign-in-link { font-size: 14px; }
 }
