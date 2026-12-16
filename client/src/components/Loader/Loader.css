@@ -1,6 +1,0 @@
-.loader-container { display: grid; place-items: center; min-height: 100vh; background: var(--paper); }
-.loader-card { padding: 30px; text-align: center; }
-.loader-card h2 { font: 600 27px var(--serif); letter-spacing: -.055em; }
-.loader-card p { color: var(--muted); margin-top: 8px; font-size: 15px; }
-.loader-card .spinner { margin: 0 auto 18px; width: 24px; height: 24px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: loader-spin .9s linear infinite; }
-@keyframes loader-spin { to { transform: rotate(360deg); } }

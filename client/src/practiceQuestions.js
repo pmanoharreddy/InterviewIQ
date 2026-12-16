@@ -1,0 +1,58 @@
+export const questions = [
+  {
+    format: "Behavioral",
+    prompt: "Tell me about a time you changed your mind at work.",
+    hint: "Pick a moment when someone else’s evidence changed what you did.",
+    checks: ["Explain your original view", "Name the evidence that changed it", "Show what happened next"],
+    example: "I wanted to rewrite our slow search page. A teammate showed me that most of the wait came from repeat requests on every keystroke. We tried debouncing the search first. It cut requests by more than half in our test, so we shipped the smaller change and put the rewrite on hold.",
+  },
+  {
+    format: "Technical",
+    prompt: "A page feels slow, but the API is fast. Where would you look first?",
+    hint: "Separate time spent waiting for bytes from time spent getting pixels on screen.",
+    checks: ["Identify which interaction feels slow", "Choose a measurement tool", "Describe how to verify a fix"],
+    example: "I’d reproduce the slow interaction on a representative device and record a browser performance trace. If the response arrives quickly, I’d look for long tasks, layout work, and large images between the response and the next paint. I’d change the largest bottleneck and repeat the same measurement.",
+  },
+  {
+    format: "Algorithms",
+    prompt: "How would you find the first repeated word in a long document?",
+    hint: "Clarify whether ‘first’ means the earliest second occurrence or the earliest original word.",
+    checks: ["Define word boundaries and case", "Explain the data structure", "State time and space costs"],
+    example: "Assuming we want the earliest second occurrence, I’d stream words in order, normalize case and punctuation, and check each word against a hash set. I’d return the first word already present or report no repeat at the end. With typical hashing, this takes expected linear time and stores only distinct words.",
+  },
+  {
+    format: "Resume",
+    prompt: "Pick a project on your resume. Which decision would you make differently today?",
+    hint: "Choose a specific design decision and explain why it made sense at the time.",
+    checks: ["Describe the original constraint", "Explain the downside you observed", "Compare a concrete alternative"],
+    example: "For a campus event app I loaded all registrations at once because our pilot had 30 people. During the festival the list grew to thousands, and phones struggled to scroll. I’d now paginate the results on the server, index them by event and date, and test on a low-end phone before launch.",
+  },
+  {
+    format: "Behavioral",
+    prompt: "How did you handle a deadline you knew you would miss?",
+    hint: "Include when you noticed the risk and what you communicated.",
+    checks: ["Explain the cause", "Show who you brought into the decision", "Describe the outcome and what changed"],
+    example: "Two days before a demo I found our import tool dropped invalid rows silently. I told the team the same afternoon and offered two options. We chose to demo a validated CSV import and postpone Excel support. We met the demo date, then added malformed-file tests before expanding support.",
+  },
+  {
+    format: "Technical",
+    prompt: "Two people edit the same record. How would you prevent one save from silently overwriting the other?",
+    hint: "Think about what the server knows when each editor opens the record.",
+    checks: ["Explain the lost update", "Make the write conditional", "Give the user a way to resolve a conflict"],
+    example: "I’d return a version with the record and require it on save. The database update would match both the ID and the version, then increment the version atomically. If nothing matched, I’d fetch the latest record and let the editor compare it with their unsaved draft before retrying.",
+  },
+  {
+    format: "Algorithms",
+    prompt: "Given meeting time ranges, how would you find the fewest rooms needed?",
+    hint: "Try sorting the events where the number of rooms in use changes.",
+    checks: ["Clarify equal start and end times", "Track peak overlap", "Explain the cost of sorting"],
+    example: "If a room can be reused immediately, I’d sort starts and ends together, processing an end before a start at the same time. I’d add one for a start and subtract one for an end. The peak count gives the minimum rooms. Sorting takes O(n log n) time and the event list uses O(n) space.",
+  },
+  {
+    format: "Resume",
+    prompt: "How did you know that a feature you built was useful?",
+    hint: "A small observation from real users can be more informative than a big download number.",
+    checks: ["Name the user’s task", "Explain how you measured it", "Connect the result to a decision"],
+    example: "Our volunteers used to look up attendees by scrolling through a long list. I added a search field and timed five volunteers doing the same lookup task before and after the change. Searches were faster, but duplicate names still caused mistakes. I added a second identifier and tested that case again.",
+  },
+];

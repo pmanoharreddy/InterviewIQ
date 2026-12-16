@@ -1,12 +1,11 @@
 import "./Signup.css";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 import QuestionDeck from "../components/QuestionDeck";
-import axios from "axios";
-import Loader from "../components/Loader/Loader";
 
-import { API_URL } from "../config";
+import { afterSignIn, notifyAccountChanged } from "../session";
+import { api, requestError } from "../config";
 
 const initialErrors = {
     email: "",
@@ -23,6 +22,7 @@ const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function Login() {
 
     const navigate = useNavigate();
+    const { state } = useLocation();
 
     const [formData, setFormData] = useState(initialFormData);
     const [errors, setErrors] = useState(initialErrors);
@@ -40,6 +40,7 @@ function Login() {
 
         setErrors((prev) => ({
             ...prev,
+            form: "",
             [name]: "",
         }));
     };
@@ -88,24 +89,19 @@ function Login() {
 
             setLoading(true);
 
-            await axios.post(
-                `${API_URL}/api/auth/login`,
-                formData,
-                {
-                    withCredentials: true,
-                }
-            );
+            const { data } = await api.post("/auth/login", formData);
 
             setFormData(initialFormData);
             setErrors(initialErrors);
 
-            navigate("/dashboard");
+            if (data.user?.id) notifyAccountChanged(data.user.id);
+            navigate(afterSignIn(state?.from), { replace: true });
 
         } catch (err) {
 
             setErrors(prev => ({
                 ...prev,
-                form: err.response?.data?.message || "Could not reach InterviewIQ. Please try again.",
+                form: requestError(err, "Could not reach InterviewIQ. Please try again."),
             }));
 
         } finally {
@@ -114,12 +110,6 @@ function Login() {
 
         }
     };
-
-    if (loading) {
-        return (
-            <Loader message="Authenticating..." />
-        );
-    }
 
     return (
 
@@ -143,6 +133,8 @@ function Login() {
 
                         <input
                             id="email"
+                            aria-invalid={Boolean(errors.email)}
+                            aria-describedby={errors.email ? "email-error" : undefined}
                             name="email"
                             type="email"
                             placeholder="Enter your email"
@@ -153,7 +145,7 @@ function Login() {
 
                         {
                             errors.email &&
-                            <p className="error">
+                            <p className="error" id="email-error" role="alert">
                                 {errors.email}
                             </p>
                         }
@@ -166,6 +158,8 @@ function Login() {
 
                             <input
                                 id="password"
+                                aria-invalid={Boolean(errors.password)}
+                                aria-describedby={errors.password ? "password-error" : undefined}
                                 name="password"
                                 type={showPassword ? "text" : "password"}
                                 placeholder="Enter your password"
@@ -195,7 +189,7 @@ function Login() {
 
                         {
                             errors.password &&
-                            <p className="error">
+                            <p className="error" id="password-error" role="alert">
                                 {errors.password}
                             </p>
                         }
@@ -206,7 +200,7 @@ function Login() {
                             type="submit"
                             className="signup-btn"
                         >
-                            Sign in
+                            {loading ? "Signing in…" : "Sign in"}
                         </button>
 
                     </form>
@@ -215,7 +209,7 @@ function Login() {
 
                         Don't have an account?
 
-                        <Link to="/signup">
+                        <Link to="/signup" state={state}>
                             Create an account
                         </Link>
 

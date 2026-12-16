@@ -6,3 +6,4 @@
   .hero { grid-template-columns: 1fr; gap: 35px; padding-block: 46px; }
   .hero .question-file { margin: 0; }
 }
+.hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 24px; }

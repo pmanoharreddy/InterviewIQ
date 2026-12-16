@@ -12,6 +12,7 @@ const {
     evaluateInterview,
     getInterviewHistory,
     getDashboardAnalytics,
+    getInterview,
 } = require("../controllers/interviewController");
 
 const authMiddleware = require("../middleware/authMiddleware");
@@ -58,5 +59,7 @@ router.get(
     authMiddleware,
     getDashboardAnalytics
 );
+
+router.get("/history/:id", authMiddleware, getInterview);
 
 module.exports = router;

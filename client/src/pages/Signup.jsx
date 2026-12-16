@@ -1,11 +1,10 @@
 import "./Signup.css";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 import QuestionDeck from "../components/QuestionDeck";
-import axios from "axios";
-
-import { API_URL } from "../config";
+import { afterSignIn, notifyAccountChanged } from "../session";
+import { api, requestError } from "../config";
 
 const initialErrors = {
     fullName: "",
@@ -24,6 +23,7 @@ const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function Signup() {
 
     const navigate = useNavigate();
+    const { state } = useLocation();
 
     const [formData, setFormData] = useState(initialFormData);
     const [errors, setErrors] = useState(initialErrors);
@@ -41,6 +41,7 @@ function Signup() {
 
         setErrors(prev => ({
             ...prev,
+            form: "",
             [name]: ""
         }));
     };
@@ -70,6 +71,9 @@ function Signup() {
         if (password === "") {
             validationErrors.password = "Password is required.";
             isValid = false;
+        } else if (new TextEncoder().encode(formData.password).length > 72) {
+            validationErrors.password = "Choose a shorter password (72 bytes maximum).";
+            isValid = false;
         } else if (password.length < 8) {
             validationErrors.password =
                 "Password must be at least 8 characters.";
@@ -98,24 +102,19 @@ function Signup() {
         try {
 
             setLoading(true);
-            await axios.post(
-                `${API_URL}/api/auth/signup`,
-                formData,
-                {
-                    withCredentials: true,
-                }
-            );
+            const { data } = await api.post("/auth/signup", formData);
 
             setFormData(initialFormData);
             setErrors(initialErrors);
 
-            navigate("/dashboard");
+            if (data.user?.id) notifyAccountChanged(data.user.id);
+            navigate(afterSignIn(state?.from), { replace: true });
 
         } catch (err) {
 
             setErrors(prev => ({
                 ...prev,
-                form: err.response?.data?.message || "Could not reach InterviewIQ. Please try again.",
+                form: requestError(err, "Could not reach InterviewIQ. Please try again."),
             }));
 
         } finally {
@@ -145,6 +144,8 @@ function Signup() {
 
                         <input
                             id="name"
+                            aria-invalid={Boolean(errors.fullName)}
+                            aria-describedby={errors.fullName ? "fullName-error" : undefined}
                             name="fullName"
                             type="text"
                             placeholder="Enter your full name"
@@ -155,7 +156,7 @@ function Signup() {
 
                         {
                             errors.fullName &&
-                            <p className="error">
+                            <p className="error" id="fullName-error" role="alert">
                                 {errors.fullName}
                             </p>
                         }
@@ -166,6 +167,8 @@ function Signup() {
 
                         <input
                             id="email"
+                            aria-invalid={Boolean(errors.email)}
+                            aria-describedby={errors.email ? "email-error" : undefined}
                             name="email"
                             type="email"
                             placeholder="Enter your email"
@@ -176,7 +179,7 @@ function Signup() {
 
                         {
                             errors.email &&
-                            <p className="error">
+                            <p className="error" id="email-error" role="alert">
                                 {errors.email}
                             </p>
                         }
@@ -189,9 +192,11 @@ function Signup() {
 
                             <input
                                 id="password"
+                                aria-invalid={Boolean(errors.password)}
+                                aria-describedby={errors.password ? "password-error" : undefined}
                                 name="password"
                                 type={showPassword ? "text" : "password"}
-                                placeholder="Enter your password"
+                                placeholder="At least 8 characters"
                                 autoComplete="new-password"
                                 value={formData.password}
                                 onChange={handleChange}
@@ -220,7 +225,7 @@ function Signup() {
 
                         {
                             errors.password &&
-                            <p className="error">
+                            <p className="error" id="password-error" role="alert">
                                 {errors.password}
                             </p>
                         }
@@ -240,7 +245,7 @@ function Signup() {
 
                         Already have an account?
 
-                        <Link to="/login">
+                        <Link to="/login" state={state}>
                             Sign in
                         </Link>
 

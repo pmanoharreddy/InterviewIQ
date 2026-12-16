@@ -1,271 +1,147 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useOutletContext } from "react-router-dom";
+import ResumeDraft from "../components/ResumeDraft";
+import { api, requestError } from "../config";
+import { formats } from "../interviews";
 import "./Interview.css";
-import axios from "axios";
-import { useNavigate } from "react-router-dom";
 
-import { API_URL } from "../config";
+const roles = [
+  "Frontend Developer", "Backend Developer", "Full Stack Developer", "Java Developer",
+  "Data Science", "DevOps", "QA", "Mobile Developer",
+];
+const experienceLevels = ["Fresher", "0-2 Years", "2-5 Years", "5+ Years"];
+const difficultyLevels = ["Easy", "Medium", "Hard"];
+const descriptions = {
+  Technical: "Explain design choices, debug problems and discuss trade-offs in your role.",
+  HR: "Use real stories to show how you work with people and make decisions.",
+  DSA: "Walk through an algorithm, test edge cases and reason about complexity.",
+  Resume: "Answer questions about your projects, decisions and contributions.",
+};
 
-function Interview() {
-    const navigate = useNavigate();
+export default function Interview() {
+  const { state } = useLocation();
+  const navigate = useNavigate();
+  const { draft, saveDraft } = useOutletContext();
+  const [settings, setSettings] = useState(() => ({
+    interviewType: "Technical", role: "", experience: "Fresher",
+    difficulty: "Medium", totalQuestions: 10, ...state?.settings,
+  }));
+  const [resume, setResume] = useState(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [replaceDraft, setReplaceDraft] = useState(false);
+  const request = useRef(null);
+  useEffect(() => () => request.current?.abort(), []);
 
-    const [error, setError] = useState("");
-    const [loading, setLoading] = useState(false);
+  function change(event) {
+    const { name, value } = event.target;
+    setError("");
+    if (name === "interviewType") setResume(null);
+    const changes = { [name]: name === "totalQuestions" ? Number(value) : value };
+    if (name === "interviewType") changes.role = "";
+    setSettings(prev => ({ ...prev, ...changes }));
+  }
 
-    const [formData, setFormData] = useState({
-        interviewType: "Technical",
-        role: "",
-        experience: "",
-        difficulty: "",
-        resume: null,
-    });
+  async function start(event) {
+    event.preventDefault();
+    if (loading || (draft && !replaceDraft)) return;
+    if (resume?.size > 5 * 1024 * 1024) {
+      setError("Choose a PDF that is 5 MB or smaller.");
+      return;
+    }
+    const controller = new AbortController();
+    request.current = controller;
+    setError("");
+    setLoading(true);
+    try {
+      const body = new FormData();
+      for (const [key, value] of Object.entries(settings)) body.set(key, value);
+      if (resume) body.set("resume", resume);
+      const { data } = await api.post("/interview/start", body, {
+        signal: controller.signal, timeout: 110000,
+      });
+      if (!data.question || !data.interviewId) throw new Error("Incomplete session");
+      saveDraft({
+        ...settings, firstQuestion: data.question, interviewId: data.interviewId,
+        resumeText: data.resumeText, questionNumber: 1, conversation: [], answer: "",
+      });
+      navigate("/interview/session", { replace: true });
+    } catch (err) {
+      if (!controller.signal.aborted) setError(requestError(err, "Could not start the interview. Try again."));
+    } finally {
+      setLoading(false);
+    }
+  }
 
-    const handleChange = (e) => {
-        setError("");
-        const { name, value } = e.target;
-
-        if (name === "interviewType") {
-            setFormData({
-                interviewType: value,
-                role: "",
-                experience: formData.experience,
-                difficulty: formData.difficulty,
-                resume: null,
-            });
-
-            return;
-        }
-
-        setFormData({
-            ...formData,
-            [name]: value,
-        });
-    };
-
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-
-        setError("");
-        if (formData.resume?.size > 5 * 1024 * 1024) {
-            setError("Choose a PDF that is 5 MB or smaller.");
-            return;
-        }
-        try {
-            setLoading(true);
-            const data = new FormData();
-
-            data.append("interviewType", formData.interviewType);
-            data.append("role", formData.role);
-            data.append("experience", formData.experience);
-            data.append("difficulty", formData.difficulty);
-
-            if (formData.resume) {
-                data.append("resume", formData.resume);
-            }
-
-            const response = await axios.post(
-                `${API_URL}/api/interview/start`,
-                data,
-                {
-                    withCredentials: true,
-                }
-            );
-
-            navigate("/interview/session", {
-                state: {
-                    firstQuestion: response.data.question,
-                    resumeText: response.data.resumeText,
-                    interviewId: response.data.interviewId,
-                    interviewType: formData.interviewType,
-                    experience: formData.experience,
-                    difficulty: formData.difficulty,
-                    role: formData.role,
-                },
-            });
-        } catch (err) {
-            setError(err.response?.data?.message || "Could not start the interview. Please try again.");
-        } finally {
-            setLoading(false);
-        }
-    };
-
+  function select(name, label, options) {
     return (
-        <div className="interview-container">
-            <div className="interview-card">
-                <h1>Set up your interview</h1>
-
-                <p className="subtitle">
-                    Choose what you want to practice. Each interview has ten main questions.
-                </p>
-
-                <form onSubmit={handleSubmit}>
-                    {/* Interview Type */}
-
-                    <div className="form-group">
-                        <label htmlFor="interviewType">Interview Type</label>
-
-                        <select
-                            required
-                            id="interviewType"
-                            name="interviewType"
-                            value={formData.interviewType}
-                            onChange={handleChange}
-                            disabled={loading}
-                        >
-                            <option value="Technical">
-                                Technical
-                            </option>
-
-                            <option value="DSA">
-                                Algorithms (DSA)
-                            </option>
-
-                            <option value="HR">
-                                Behavioral (HR)
-                            </option>
-
-                            <option value="Resume">
-                                Resume
-                            </option>
-                        </select>
-                    </div>
-
-                    {/* Role */}
-
-                    {formData.interviewType === "Technical" && (
-                        <div className="form-group">
-                            <label htmlFor="role">Role</label>
-
-                            <select
-                                required
-                                id="role"
-                                name="role"
-                                value={formData.role}
-                                onChange={handleChange}
-                                disabled={loading}
-                            >
-                                <option value="">
-                                    Select Role
-                                </option>
-
-                                <option value="Frontend Developer">
-                                    Frontend Developer
-                                </option>
-
-                                <option value="Backend Developer">
-                                    Backend Developer
-                                </option>
-
-                                <option value="Full Stack Developer">
-                                    Full Stack Developer
-                                </option>
-
-                                <option value="Java Developer">
-                                    Java Developer
-                                </option>
-                            </select>
-                        </div>
-                    )}
-                    {formData.interviewType === "Resume" && (
-                        <div className="form-group">
-                            <label htmlFor="resume">Resume (PDF, up to 5 MB)</label>
-
-                            <input
-                                id="resume"
-                                aria-describedby="resume-help"
-                                required
-                                type="file"
-                                accept=".pdf,application/pdf"
-                                disabled={loading}
-                                onChange={(e) => {
-                                    setError("");
-                                    setFormData({ ...formData, resume: e.target.files[0] });
-                                }}
-                            />
-                            <small id="resume-help">Choose a PDF with selectable text, up to 20,000 characters.</small>
-                        </div>
-                    )}
-
-                    {/* Experience */}
-
-                    <div className="form-group">
-                        <label htmlFor="experience">Experience</label>
-
-                        <select
-                            required
-                            id="experience"
-                            name="experience"
-                            value={formData.experience}
-                            onChange={handleChange}
-                            disabled={loading}
-                        >
-                            <option value="">
-                                Select Experience
-                            </option>
-
-                            <option value="Fresher">
-                                Fresher
-                            </option>
-
-                            <option value="0-2 Years">
-                                0-2 Years
-                            </option>
-
-                            <option value="2-5 Years">
-                                2-5 Years
-                            </option>
-                        </select>
-                    </div>
-
-                    {/* Difficulty */}
-
-                    <div className="form-group">
-                        <label htmlFor="difficulty">Difficulty</label>
-
-                        <select
-                            required
-                            id="difficulty"
-                            name="difficulty"
-                            value={formData.difficulty}
-                            onChange={handleChange}
-                            disabled={loading}
-                        >
-                            <option value="">
-                                Select Difficulty
-                            </option>
-
-                            <option value="Easy">
-                                Easy
-                            </option>
-
-                            <option value="Medium">
-                                Medium
-                            </option>
-
-                            <option value="Hard">
-                                Hard
-                            </option>
-                        </select>
-                    </div>
-
-                    {error && <p className="error" role="alert">{error}</p>}
-                    <button
-                        type="submit"
-                        className="start-btn"
-                        disabled={loading}
-                    >
-                        {loading ? (
-                            <>
-                                <span className="spinner"></span>
-                                Generating Questions...
-                            </>
-                        ) : (
-                            "Start Interview"
-                        )}
-                    </button>
-                </form>
-            </div>
-        </div>
+      <div>
+        <label className="field-label" htmlFor={name}>{label}</label>
+        <select required name={name} id={name} value={settings[name]} onChange={change}>
+          {name === "role" && <option value="">Choose a role</option>}
+          {options.map(value => <option key={value} value={value}>{value}</option>)}
+        </select>
+      </div>
     );
-}
+  }
 
-export default Interview;
+  return (
+    <main className="setup wrap">
+      <div className="spread-heading"><h1>New interview</h1><Link className="quiet" to="/dashboard">Back to journal</Link></div>
+      <ResumeDraft />
+      <form onSubmit={start}>
+        <fieldset disabled={loading} className="setup-fields">
+          <legend>What would you like to practice?</legend>
+          <div className="format-choice">
+            {Object.entries(formats).map(([value, label]) => (
+              <label key={value}>
+                <input type="radio" name="interviewType" value={value}
+                  checked={value === settings.interviewType} onChange={change} />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+          <p className="format-hint">{descriptions[settings.interviewType]}</p>
+          {settings.interviewType === "Technical" && select("role", "Target role", roles)}
+          {settings.interviewType === "Resume" && (
+            <div className="resume-input">
+              <label className="field-label" htmlFor="resume">Resume PDF</label>
+              <input id="resume" required type="file" accept=".pdf,application/pdf" aria-describedby="resume-help"
+                onChange={event => { setError(""); setResume(event.target.files[0]); }} />
+              <p id="resume-help">Use a text PDF up to 5 MB and 20,000 characters. The extracted text goes to Gemini and stays in this tab with your draft. Remove contact details you don’t want to share.</p>
+            </div>
+          )}
+          <div className="setup-pair">
+            {select("experience", "Experience", experienceLevels)}
+            {select("difficulty", "Difficulty", difficultyLevels)}
+          </div>
+        </fieldset>
+        <aside className="setup-length">
+          <fieldset disabled={loading}>
+            <legend>Session length</legend>
+            {[3, 5, 10].map(count => (
+              <label key={count}>
+                <input type="radio" name="totalQuestions" value={count}
+                  checked={settings.totalQuestions === count} onChange={change} />
+                {count} questions
+              </label>
+            ))}
+          </fieldset>
+          <p>Each question can have one follow-up. Your draft stays in this tab until you finish or sign out.</p>
+          {draft && (
+            <label className="replace-draft">
+              <input type="checkbox" required checked={replaceDraft} disabled={loading}
+                onChange={event => setReplaceDraft(event.target.checked)} />
+              Replace my unfinished interview when this one starts
+            </label>
+          )}
+          {error && <p className="error" role="alert">{error}</p>}
+          <button className="ink-link" disabled={loading || (draft && !replaceDraft)}>
+            {loading ? "Preparing your first question…" : "Start interview →"}
+          </button>
+          {error && <Link className="quiet" to="/practice">Try a sample question</Link>}
+        </aside>
+      </form>
+    </main>
+  );
+}

@@ -1,166 +1,43 @@
-import { useLocation, useNavigate } from "react-router-dom";
-import "./InterviewDetails.css";
+import { useEffect, useState } from "react";
+import { Link, Navigate, useLocation, useOutletContext, useParams } from "react-router-dom";
+import { api, requestError } from "../config";
+import InterviewResult from "./InterviewResult";
 
-function InterviewDetails() {
+function SavedReport({ id }) {
+  const [report, setReport] = useState(null);
+  const [error, setError] = useState("");
 
-    const navigate = useNavigate();
-    const location = useLocation();
+  useEffect(() => {
+    const controller = new AbortController();
+    api.get("/interview/history/" + encodeURIComponent(id), { signal: controller.signal })
+      .then(({ data }) => {
+        if (!data.interview) throw new Error("Missing interview");
+        setReport(data.interview);
+      })
+      .catch(err => {
+        if (!controller.signal.aborted) setError(requestError(err, "Could not open this interview."));
+      });
+    return () => controller.abort();
+  }, [id]);
 
-    const interview = location.state?.interview;
-
-    if (!interview) {
-        return (
-            <div className="details-container">
-
-                <h2>No Interview Found</h2>
-
-                <button
-                    onClick={() => navigate("/history")}
-                >
-                    Back to History
-                </button>
-
-            </div>
-        );
-    }
-
-    return (
-
-        <div className="details-container">
-
-            <div className="details-card">
-
-                <button
-                    className="back-btn"
-                    onClick={() => navigate("/history")}
-                >
-                    ← Back to History
-                </button>
-
-                <h1>Interview Details</h1>
-
-                <div className="top-section">
-
-                    <p>
-                        <strong>Interview:</strong> {interview.role || interview.interviewType}
-                    </p>
-
-                    <p>
-                        <strong>Experience:</strong> {interview.experience}
-                    </p>
-
-                    <p>
-                        <strong>Difficulty:</strong> {interview.difficulty}
-                    </p>
-
-                    <p>
-                        <strong>Date:</strong>{" "}
-                        {new Date(interview.createdAt).toLocaleDateString()}
-                    </p>
-
-                </div>
-
-                <div className="score-grid">
-
-                    <div>
-                        <h3>Overall</h3>
-                        <p>{interview.overallScore}/100</p>
-                    </div>
-
-                    <div>
-                        <h3>Technical</h3>
-                        <p>{interview.technicalScore}/100</p>
-                    </div>
-
-                    <div>
-                        <h3>Problem Solving</h3>
-                        <p>{interview.problemSolvingScore}/100</p>
-                    </div>
-
-                    <div>
-                        <h3>Communication</h3>
-                        <p>{interview.communicationScore}/100</p>
-                    </div>
-
-                    <div>
-                        <h3>Confidence</h3>
-                        <p>{interview.confidenceScore}/100</p>
-                    </div>
-
-                </div>
-
-                <div className="section">
-
-                    <h2>Strengths</h2>
-
-                    {(interview.strengths || []).map((item, index) => (
-
-                        <p key={index}>
-                            ✓ {item}
-                        </p>
-
-                    ))}
-
-                </div>
-
-                <div className="section">
-
-                    <h2>Areas to Improve</h2>
-
-                    {(interview.improvements || []).map((item, index) => (
-
-                        <p key={index}>
-                            • {item}
-                        </p>
-
-                    ))}
-
-                </div>
-
-                <div className="section">
-
-                    <h2>AI Feedback</h2>
-
-                    <p>{interview.feedback}</p>
-
-                </div>
-
-                <div className="section">
-
-                    <h2>Conversation</h2>
-
-                    {(interview.conversation || []).map((item, index) => (
-
-                        <div
-                            key={index}
-                            className="conversation-item"
-                        >
-
-                            <h3>
-                                Question {index + 1}
-                            </h3>
-
-                            <p>
-                                <strong>Q:</strong>{" "}
-                                {item.question}
-                            </p>
-
-                            <p>
-                                <strong>Your Answer:</strong>{" "}
-                                {item.answer}
-                            </p>
-
-                        </div>
-
-                    ))}
-
-                </div>
-
-            </div>
-
-        </div>
-
-    );
+  if (error) return (
+    <main className="page-message">
+      <p role="alert">{error}</p>
+      <Link to="/history" className="quiet">Back to history</Link>
+    </main>
+  );
+  if (!report) return <p className="page-message" role="status">Loading your interview…</p>;
+  return <InterviewResult interview={report} />;
 }
 
-export default InterviewDetails;
+export default function InterviewDetails() {
+  const { id } = useParams();
+  const { latestReport } = useOutletContext();
+  const { state } = useLocation();
+  if (id && latestReport?._id === id) {
+    return <InterviewResult interview={latestReport} />;
+  }
+  const interviewId = id || state?.interview?._id;
+  if (!interviewId) return <Navigate to="/history" replace />;
+  return <SavedReport key={interviewId} id={interviewId} />;
+}

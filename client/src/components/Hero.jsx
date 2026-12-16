@@ -7,8 +7,11 @@ export default function Hero() {
     <section className="hero wrap" id="home">
       <div>
         <h1>Before the<br /><em>interview.</em></h1>
-        <p>Take a practice interview for the role you want. Work through the follow-ups, then see where your answers could be sharper.</p>
-        <Link to="/signup" className="ink-link">Start practicing <span aria-hidden="true">→</span></Link>
+        <p>Practice with questions about your role or resume. Get follow-ups based on your answers and notes on what to improve.</p>
+        <div className="hero-actions">
+          <Link to="/signup" className="ink-link">Start an interview <span aria-hidden="true">→</span></Link>
+          <Link to="/practice" className="quiet">Practice without signing in</Link>
+        </div>
       </div>
       <QuestionDeck />
     </section>

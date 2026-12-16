@@ -26,6 +26,16 @@ app.use(
 app.use("/api/interview", express.json({ limit: "1mb" }));
 app.use(express.json());
 
+app.use((error, req, res, next) => {
+    if (error.type === "entity.too.large") {
+        return res.status(413).json({ success: false, message: "This submission is too large. Please shorten your answer." });
+    }
+    if (error.type === "entity.parse.failed") {
+        return res.status(400).json({ success: false, message: "Could not read this submission. Please try again." });
+    }
+    next(error);
+});
+
 app.use(express.urlencoded({
     extended: true
 }));

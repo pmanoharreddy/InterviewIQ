@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
-import axios from "axios";
-import { API_URL } from "../config";
+import { api } from "../config";
 
 function PublicRoute({ children }) {
     const [authenticated, setAuthenticated] = useState(false);
@@ -11,8 +10,7 @@ function PublicRoute({ children }) {
 
         async function checkSession() {
             try {
-                const { data } = await axios.get(`${API_URL}/api/auth/profile`, {
-                    withCredentials: true,
+                const { data } = await api.get("/auth/profile", {
                     signal: controller.signal,
                 });
                 if (!controller.signal.aborted && data?.user) {

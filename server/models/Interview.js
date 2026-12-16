@@ -36,8 +36,13 @@ const interviewSchema = new mongoose.Schema(
             required: true,
         },
 
+        totalQuestions: { type: Number, enum: [3, 5, 10] },
+        answerNotes: { type: [String], default: undefined },
+
         conversation: [
             {
+                questionNumber: Number,
+                followUp: Boolean,
                 question: {
                     type: String,
                     required: true,

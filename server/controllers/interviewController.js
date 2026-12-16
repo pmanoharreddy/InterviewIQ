@@ -7,21 +7,30 @@ const Interview = require("../models/Interview");
 const pdf = require("pdf-parse");
 const { Types } = require("mongoose");
 
+const formats = ["HR", "Technical", "DSA", "Resume"];
 const hasText = value => typeof value === "string" && value.trim().length > 0;
-const validTurns = turns => Array.isArray(turns) &&
-    turns.every(turn => hasText(turn?.question) && hasText(turn?.answer));
+const validTurns = (turns, limit) => Array.isArray(turns) && turns.length <= limit && turns.every(turn =>
+    hasText(turn?.question) && turn.question.length <= 12000 &&
+    hasText(turn?.answer) && turn.answer.length <= 12000
+);
+const summaryFields = "role interviewType experience difficulty totalQuestions overallScore createdAt";
+const evaluationFields = [
+    "overallScore", "technicalScore", "problemSolvingScore", "communicationScore",
+    "confidenceScore", "strengths", "improvements", "feedback", "answerNotes",
+];
 
-function validSettings({ interviewType, role, difficulty, experience }) {
-    return ["HR", "Technical", "DSA", "Resume"].includes(interviewType) &&
-        hasText(difficulty) && hasText(experience) &&
+function validSettings({ interviewType, role = "", difficulty, experience, totalQuestions = 10 }) {
+    return formats.includes(interviewType) && [3, 5, 10].includes(totalQuestions) &&
+        hasText(difficulty) && difficulty.length <= 40 && hasText(experience) && experience.length <= 40 &&
+        typeof role === "string" && role.length <= 100 &&
         (interviewType !== "Technical" || hasText(role));
 }
 
-
-
 exports.startInterview = async (req, res) => {
     try {
-        const settings = req.body || {};
+        const settings = { ...req.body };
+        // FormData sends numbers as strings.
+        settings.totalQuestions = Number(settings.totalQuestions ?? 10);
         if (!validSettings(settings)) {
             return res.status(400).json({ success: false, message: "Choose an interview type, experience and difficulty, and a role for technical interviews." });
         }
@@ -53,6 +62,7 @@ exports.startInterview = async (req, res) => {
         return res.status(200).json({
             success: true,
             interviewId: new Types.ObjectId(),
+            totalQuestions: settings.totalQuestions,
             question,
             resumeText,
         });
@@ -86,11 +96,15 @@ exports.submitAnswer = async (req, res) => {
             experience,
             difficulty,
             questionNumber,
-            resumeText,
+            totalQuestions = 10,
+            followUp = false,
+            resumeText = "",
         } = req.body || {};
 
-        if (!validSettings(req.body || {}) || !hasText(currentQuestion) || !hasText(answer) ||
-            !validTurns(conversation) || !Number.isInteger(questionNumber) || questionNumber < 1 || questionNumber > 10) {
+        if (!validSettings(req.body || {}) || !hasText(currentQuestion) || currentQuestion.length > 12000 || !hasText(answer) ||
+            answer.length > 12000 || typeof followUp !== "boolean" || typeof resumeText !== "string" ||
+            resumeText.length > 20000 || !validTurns(conversation, 2 * totalQuestions - 1) || !Number.isInteger(questionNumber) ||
+            questionNumber < 1 || questionNumber > totalQuestions) {
             return res.status(400).json({
                 success: false,
                 message: "Provide a valid interview, question number and answer."
@@ -106,7 +120,9 @@ exports.submitAnswer = async (req, res) => {
             answer,
             conversation,
             questionNumber,
-            resumeText
+            resumeText,
+            totalQuestions,
+            followUp
         );
 
         return res.status(200).json({
@@ -134,22 +150,34 @@ exports.submitAnswer = async (req, res) => {
 exports.evaluateInterview = async (req, res) => {
     try {
 
-        const { interviewId, conversation, interviewType, role, experience, difficulty } = req.body || {};
-        if (!validSettings(req.body || {}) || !validTurns(conversation) || !conversation.length ||
-            (interviewId !== undefined && !Types.ObjectId.isValid(interviewId))) {
+        const { interviewId, conversation, interviewType, role, experience, difficulty, totalQuestions } = req.body || {};
+        // The original ten-question client did not limit follow-ups or send a length.
+        const turnLimit = totalQuestions === undefined ? 40 : 2 * totalQuestions;
+        if (!validSettings(req.body || {}) || !validTurns(conversation, turnLimit) || !conversation.length ||
+            (interviewId !== undefined && (typeof interviewId !== "string" || !Types.ObjectId.isValid(interviewId)))) {
             return res.status(400).json({ success: false, message: "Valid interview settings and answered questions are required." });
         }
 
         const filter = { _id: interviewId || new Types.ObjectId(), user: req.user.id };
-        const fields = ["overallScore", "technicalScore", "problemSolvingScore", "communicationScore",
-            "confidenceScore", "strengths", "improvements", "feedback"];
-        const scoreFields = fields.join(" ") + " -_id";
+        const scoreFields = evaluationFields.join(" ") + " createdAt -_id";
         const existing = interviewId && await Interview.findOne(filter).select(scoreFields).lean();
-        if (existing) return res.json({ success: true, result: existing });
+        if (existing) return res.json({ success: true, interviewId, result: existing });
 
-        const evaluation = await generateInterviewEvaluation(conversation, interviewType);
-        const record = { interviewType, role, experience, difficulty, conversation };
-        for (const field of fields) record[field] = evaluation[field];
+        const turns = conversation.map(({ question, answer, questionNumber, followUp }) => ({
+            question,
+            answer,
+            questionNumber: Number.isInteger(questionNumber) ? questionNumber : undefined,
+            followUp: followUp === true,
+        }));
+        const evaluation = await generateInterviewEvaluation(turns, interviewType, { role, experience, difficulty });
+        const record = { interviewType, role, experience, difficulty, totalQuestions, conversation: turns };
+        for (const field of evaluationFields) record[field] = evaluation[field];
+        // Never attach a note to the wrong answer if the model skipped an entry.
+        if (!Array.isArray(record.answerNotes) || record.answerNotes.length !== turns.length ||
+            !record.answerNotes.every(hasText)) {
+            delete record.answerNotes;
+        }
+
         // A repeated submission returns the first saved evaluation for this user's session.
         let result;
         try {
@@ -161,7 +189,7 @@ exports.evaluateInterview = async (req, res) => {
             result = await Interview.findOne(filter).select(scoreFields).lean();
             if (!result) return res.status(409).json({ success: false, message: "This session could not be saved." });
         }
-        return res.json({ success: true, result });
+        return res.json({ success: true, interviewId: filter._id, result });
 
     } catch (error) {
 
@@ -182,28 +210,53 @@ exports.evaluateInterview = async (req, res) => {
 };
 exports.getInterviewHistory = async (req, res) => {
     try {
+        const { page, format, q = "" } = req.query;
+        const filter = { user: req.user.id };
+        const sort = { createdAt: -1, _id: -1 };
+        // Older clients consume the full records when no page is requested.
+        if (page === undefined) {
+            const interviews = await Interview.find(filter).sort(sort).lean();
+            return res.json({ success: true, interviews });
+        }
+        if (typeof page !== "string" || !/^[1-9]\d{0,5}$/.test(page) ||
+            (format && !formats.includes(format)) || typeof q !== "string" || q.length > 80) {
+            return res.status(400).json({ success: false, message: "Invalid history filter." });
+        }
+        if (format) filter.interviewType = format;
+        if (q.trim()) {
+            const search = new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+            filter.$or = ["role", "interviewType", "difficulty", "experience", "conversation.question"]
+                .map(key => ({ [key]: search }));
+        }
 
-        const interviews = await Interview.find({
-            user: req.user.id,
-        })
-            .sort({ createdAt: -1 });
-
-        return res.status(200).json({
-            success: true,
-            interviews,
-        });
-
+        const size = 10;
+        const [interviews, total] = await Promise.all([
+            Interview.find(filter).select(summaryFields).sort(sort).skip((Number(page) - 1) * size).limit(size).lean(),
+            Interview.countDocuments(filter),
+        ]);
+        return res.json({ success: true, interviews, total, pages: Math.ceil(total / size) });
     } catch (error) {
-
         console.error("History error:", error.name);
-
-        return res.status(500).json({
-            success: false,
-            message: "Failed to fetch interview history.",
-        });
-
+        return res.status(500).json({ success: false, message: "Failed to fetch interview history." });
     }
 };
+
+exports.getInterview = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const interview = Types.ObjectId.isValid(id)
+            ? await Interview.findOne({ _id: id, user: req.user.id }).select("-user -__v").lean()
+            : null;
+        if (!interview) {
+            return res.status(404).json({ success: false, message: "This interview is unavailable." });
+        }
+        return res.json({ success: true, interview });
+    } catch (error) {
+        console.error("Interview lookup error:", error.name);
+        return res.status(500).json({ success: false, message: "Could not load your interview." });
+    }
+};
+
 exports.getDashboardAnalytics = async (req, res) => {
     try {
 
@@ -218,7 +271,13 @@ exports.getDashboardAnalytics = async (req, res) => {
                     highestScore: { $max: "$overallScore" },
                     latestScore: { $first: "$overallScore" },
                 } }],
-                recentInterviews: [{ $limit: 5 }],
+                recentInterviews: [
+                    { $limit: 5 },
+                    { $project: {
+                        interviewType: 1, role: 1, experience: 1, difficulty: 1, totalQuestions: 1,
+                        overallScore: 1, createdAt: 1, improvements: { $slice: [{ $ifNull: ["$improvements", []] }, 1] },
+                    } },
+                ],
             } },
         ]);
         const stats = dashboard.stats[0];

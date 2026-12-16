@@ -1,0 +1,26 @@
+.quick { padding-block: clamp(32px, 5vw, 64px); }
+.quick-layout { margin-top: 42px; display: grid; grid-template-columns: 1.6fr 1fr; gap: clamp(30px, 7vw, 100px); align-items: start; }
+.quick-layout h2 { font: 400 clamp(27px, 3.1vw, 42px)/1.16 var(--serif); letter-spacing: -.038em; margin: 22px 0 32px; }
+.quick-layout h2:focus { outline: none; }
+.quick-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+.scratch-note { background: #e8eadf; padding: clamp(22px, 3vw, 36px); border-top: 3px solid #69715c; }
+.scratch-note h3 { font: 400 26px/1.15 var(--serif); letter-spacing: -.035em; margin-bottom: 14px; }
+.scratch-note p, .scratch-note label { line-height: 1.6; font-size: 16px; margin-bottom: 14px; }
+.scratch-note label { display: flex; gap: 10px; cursor: pointer; }
+.scratch-note input { width: 17px; height: 17px; flex-shrink: 0; margin: 4px 0; accent-color: var(--accent); }
+.scratch-note h3:not(:first-child) { border-top: 1px solid #b0b5a5; margin-top: 20px; padding-top: 20px; }
+.practice-index { margin-top: 42px; border-block: 1px solid var(--line); }
+.practice-index summary { padding: 18px 0; cursor: pointer; font-weight: 600; }
+.practice-index summary span { float: right; color: var(--muted); font: 400 14px/1.5 var(--sans); }
+.practice-index ol { list-style: none; padding: 0; }
+.practice-index button { display: grid; grid-template-columns: 145px 1fr 78px; gap: 12px; width: 100%; text-align: left; padding: 17px 0; border: none; border-top: 1px solid var(--line); background: none; color: inherit; line-height: 1.5; }
+.practice-index button:hover, .practice-index button[aria-current] { color: var(--accent); }
+.practice-index button span { font: 500 14px/1.6 var(--mono); }
+.practice-index button strong { font-size: 14px; color: var(--muted); }
+@media (max-width: 750px) {
+  .quick-layout { grid-template-columns: 1fr; margin-top: 24px; }
+  .quick-actions .ink-link { padding-inline: 13px; }
+  .practice-index summary span { display: block; float: none; margin-top: 5px; }
+  .practice-index button { display: flex; flex-direction: column; gap: 5px; }
+  .practice-index button strong:empty { display: none; }
+}

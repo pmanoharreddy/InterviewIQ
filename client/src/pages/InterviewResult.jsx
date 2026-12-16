@@ -1,114 +1,130 @@
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, Navigate, useLocation, useOutletContext } from "react-router-dom";
+import { dateFor, settingsFor, titleFor } from "../interviews";
 import "./InterviewResult.css";
 
-function InterviewResult() {
-
-    const location = useLocation();
-    const navigate = useNavigate();
-
-    const result = location.state?.result;
-    if (!result) return <Navigate to="/history" replace />;
-
-    return (
-
-        <div className="result-container">
-
-            <div className="result-card">
-
-                <h1>Your interview notes</h1>
-
-                <p className="result-subtitle">
-                    Scores and feedback from this session.
-                </p>
-
-                <div className="overall-score">
-
-                    <h2>{result.overallScore}/100</h2>
-
-                    <p>Overall Score</p>
-
-                </div>
-
-                <div className="score-section">
-
-                    <div>
-                        <span>Technical</span>
-                        <strong>{result.technicalScore}/100</strong>
-                    </div>
-
-                    <div>
-                        <span>Problem Solving</span>
-                        <strong>{result.problemSolvingScore}/100</strong>
-                    </div>
-
-                    <div>
-                        <span>Communication</span>
-                        <strong>{result.communicationScore}/100</strong>
-                    </div>
-
-                    <div>
-                        <span>Confidence</span>
-                        <strong>{result.confidenceScore}/100</strong>
-                    </div>
-
-                </div>
-
-                <div className="feedback-section">
-
-                    <h2>Strengths</h2>
-
-                    {result.strengths?.map((strength, index) => (
-                        <p key={index}>
-                            ✓ {strength}
-                        </p>
-                    ))}
-
-                </div>
-
-                <div className="feedback-section">
-
-                    <h2>Areas to Improve</h2>
-
-                    {result.improvements?.map((item, index) => (
-                        <p key={index}>
-                            • {item}
-                        </p>
-                    ))}
-
-                </div>
-
-                <div className="feedback-section">
-
-                    <h2>AI Feedback</h2>
-
-                    <p>
-                        {result.feedback || "No feedback available."}
-                    </p>
-
-                </div>
-
-                <div className="result-actions">
-
-                    <button
-                        onClick={() => navigate("/dashboard")}
-                    >
-                        Dashboard
-                    </button>
-
-                    <button
-                        onClick={() => navigate("/interview")}
-                    >
-                        New interview
-                    </button>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    );
-
+function Revision({ index }) {
+  const [editing, setEditing] = useState(false);
+  const [revision, setRevision] = useState("");
+  const id = "revision-" + index;
+  return (
+    <div className="revision">
+      <button type="button" className="quiet" aria-expanded={editing} aria-controls={id}
+        onClick={() => setEditing(open => !open)}>
+        {editing ? "Hide draft" : revision.trim() ? "Continue rewriting" : "Try this answer again"}
+      </button>
+      <div id={id} hidden={!editing}>
+        <label className="field-label" htmlFor={id + "-answer"}>Revised answer</label>
+        <textarea id={id + "-answer"} value={revision} onChange={event => setRevision(event.target.value)}
+          placeholder="Use the feedback to make your answer more specific…" rows={5} />
+        <p>This draft stays on this page. Print or save a PDF to keep it with your original answer.</p>
+      </div>
+      {revision.trim() && <div className="printed-revision"><h3>Revised answer</h3><p>{revision}</p></div>}
+    </div>
+  );
 }
 
-export default InterviewResult;
+function Transcript({ interview }) {
+  const turns = interview.conversation;
+  const section = useRef(null);
+  useEffect(() => {
+    let collapsed = [];
+    const expand = () => {
+      collapsed = section.current?.querySelectorAll("details:not([open])") || [];
+      collapsed.forEach(item => { item.open = true; });
+    };
+    const restore = () => collapsed.forEach(item => { item.open = false; });
+    window.addEventListener("beforeprint", expand);
+    window.addEventListener("afterprint", restore);
+    return () => {
+      window.removeEventListener("beforeprint", expand);
+      window.removeEventListener("afterprint", restore);
+    };
+  }, []);
+  if (!turns?.length) return null;
+  return (
+    <section ref={section} className="transcript">
+      <h2>Questions &amp; answers</h2>
+      {turns.map((turn, index) => (
+        <details key={index} open={index === 0}>
+          <summary>
+            <span>{turn.followUp ? "Follow-up" : `Q${turn.questionNumber || index + 1}`}</span>
+            {turn.question}
+          </summary>
+          <div className="answer-copy">
+            <h3>Your answer</h3>
+            <p>{turn.answer}</p>
+            {interview.answerNotes?.[index] && (
+              <div className="answer-note">
+                <h3>Coaching note</h3>
+                <p>{interview.answerNotes[index]}</p>
+              </div>
+            )}
+            <Revision index={index} />
+          </div>
+        </details>
+      ))}
+    </section>
+  );
+}
+
+export default function InterviewResult({ interview }) {
+  const { state } = useLocation();
+  const { user, latestReport } = useOutletContext();
+  const result = interview || latestReport || (state?.owner === user.id || !state?.owner ? state?.result : null);
+  if (!result) return <Navigate to="/history" replace />;
+  const skills = [
+    [result.interviewType === "HR" && result.totalQuestions ? "Relevance" : "Technical", result.technicalScore],
+    ["Problem solving", result.problemSolvingScore],
+    ["Communication", result.communicationScore],
+    ["Confidence", result.confidenceScore],
+  ];
+
+  return (
+    <main className="report wrap">
+      <nav className="report-nav" aria-label="Report actions">
+        <Link className="quiet" to={{ pathname: "/history", search: state?.historySearch || "" }}>← Interview history</Link>
+        <button className="quiet" onClick={() => window.print()}>Print / save PDF</button>
+      </nav>
+      <header className="spread-heading">
+        <div>
+          <h1>{result.interviewType ? titleFor(result) : "Interview notes"}</h1>
+          <p>{[dateFor(result.createdAt), result.difficulty, result.experience,
+            result.totalQuestions && result.totalQuestions + " questions"].filter(Boolean).join(" · ")}</p>
+        </div>
+        <div className="overall"><span>Overall score</span><strong>{result.overallScore}</strong> / 100</div>
+      </header>
+      <section className="score-breakdown">
+        <div>
+          <h2>Interviewer feedback</h2>
+          <p>{result.feedback || "No written feedback available."}</p>
+        </div>
+        <dl>
+          {skills.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt><dd>{value ?? "—"}</dd>
+              <dd className="skill-bar" aria-hidden="true"><span style={{ width: (value || 0) + "%" }} /></dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      <div className="report-notes">
+        <section>
+          <h2>What worked</h2>
+          <ul>{result.strengths?.map((point, i) => <li key={i}>{point}</li>)}</ul>
+        </section>
+        <section>
+          <h2>What to practice</h2>
+          <ul>{result.improvements?.map((point, i) => <li key={i}>{point}</li>)}</ul>
+        </section>
+      </div>
+      <Transcript key={result._id} interview={result} />
+      <div className="report-nav">
+        <Link to="/dashboard" className="quiet">Practice journal</Link>
+        <Link className="ink-link" to="/interview" state={result.interviewType ? { settings: settingsFor(result) } : null}>
+          {result.interviewType ? "Practice again →" : "New interview →"}
+        </Link>
+      </div>
+    </main>
+  );
+}

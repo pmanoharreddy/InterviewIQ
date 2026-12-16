@@ -1,164 +1,27 @@
-# InterviewIQ - AI-Powered Mock Interview Platform
+# InterviewIQ
 
-InterviewIQ is a full-stack web application that helps students and job seekers practice interviews through AI-powered mock interview sessions.
+Practice an interview, review the reasoning behind your answers, and try a stronger version. InterviewIQ uses React and Vite on the client, Express and MongoDB on the server, and Gemini for mock interviews.
 
-Users can practice Technical, DSA, HR, and Resume-based interviews, receive AI-generated questions and feedback, track their performance, and review previous interview attempts.
+[Website](https://interviewiq-mu.vercel.app/) · [API](https://interviewiq-nzf2.onrender.com/) · [Repository](https://github.com/pmanoharreddy/InterviewIQ)
 
----
+## Quick practice
 
-## Live Demo
+Open `/practice` to try eight sample questions without an account or a running backend. Choose a question, draft an answer, then compare it with an example and a checklist. Switching questions keeps your work until you leave or reload the page. Guest answers stay in memory in the browser.
 
-**Frontend:**  
-https://interviewiq-mu.vercel.app/
+## Mock interviews
 
-**Backend API:**  
-https://interviewiq-nzf2.onrender.com/
+1. Sign in and choose a technical, algorithms, behavioral, or resume interview. Technical interviews support eight roles.
+2. Pick an experience level, difficulty and 3, 5, or 10 main questions. The interviewer can ask one follow-up per question.
+3. Submit each answer using the button or Ctrl/Command + Enter. Use **Pause & exit** to return to the journal. Resume in the same tab. If feedback fails, retry from the last step.
+4. Open a report to review your score breakdown, strengths, suggested improvements and answer notes when available. Rewrite any answer alongside the original. Print or save a PDF to keep the revision. Revisions stay on the page and do not change the saved score.
+5. Compare recent scores in the journal, repeat a setup, or search history by question, role, experience or difficulty. Each saved report has a private link under `/history/:id`.
 
-**GitHub:**  
-https://github.com/pmanoharreddy/InterviewIQ
+## Where the data goes
 
----
-
-## Overview
-
-InterviewIQ is designed to simulate a real interview environment without requiring another person to conduct the interview.
-
-The platform allows users to:
-
-- Practice different types of interviews
-- Generate AI-powered interview questions
-- Upload a resume for personalized interview questions
-- Answer questions one by one
-- Receive AI-generated performance evaluations
-- View detailed scores and feedback
-- Track interview performance through a dashboard
-- Review previous interviews and conversations
-
----
-
-## Problem Statement
-
-Preparing for technical interviews requires consistent practice and useful feedback. Students may not always have access to someone who can conduct mock interviews and evaluate their answers.
-
-InterviewIQ addresses this problem by providing an AI-powered interviewer that can generate relevant questions, evaluate responses, and provide personalized feedback.
-
----
-
-## Features
-
-### Authentication
-
-- User registration
-- User login
-- JWT-based authentication
-- HTTP-only cookies
-- Protected routes
-- Logout
-
-### Multiple Interview Types
-
-Users can practice different types of interviews:
-
-- Technical interviews
-- DSA interviews
-- HR interviews
-- Resume-based interviews
-
-### AI-Powered Interviews
-
-- AI-generated interview questions
-- Questions based on selected interview parameters
-- Interactive question-by-question interview flow
-- Answer submission
-- AI-powered response evaluation
-
-### Resume-Based Interviews
-
-Users can upload their resume and generate an interview based on the information in their resume.
-
-The platform uses the uploaded resume to create relevant questions and simulate a resume-focused interview.
-
-### AI Feedback
-
-After completing an interview, InterviewIQ provides:
-
-- Overall score
-- Technical score
-- Problem-solving score
-- Communication score
-- Confidence score
-- Strengths
-- Areas for improvement
-- Personalized AI feedback
-
-### Dashboard
-
-The dashboard provides an overview of interview performance.
-
-It includes:
-
-- Total interviews
-- Average score
-- Highest score
-- Latest score
-- Recent interviews
-- Start interview option
-- Interview history
-
-### Interview History
-
-Users can:
-
-- View previous interviews
-- View interview scores
-- View detailed interview results
-- Review AI feedback
-- Review previous questions and answers
-
----
-
-## How It Works
-
-```text
-User
-  |
-  v
-Create Account / Login
-  |
-  v
-Choose Interview Type
-  |
-  +---- Technical
-  |
-  +---- DSA
-  |
-  +---- HR
-  |
-  +---- Resume-Based
-            |
-            v
-      Generate Questions
-            |
-            v
-       Answer Questions
-            |
-            v
-        AI Evaluation
-            |
-            v
-       Generate Feedback
-            |
-            v
-        Calculate Scores
-            |
-            v
-       Store in MongoDB
-            |
-            v
-      Dashboard / History
-```
-
----
+- The active interview uses browser session storage in the current tab, including any extracted resume text. Finish, discard, or sign out to clear it. If storage is unavailable, stay on the page to keep working.
+- Resume interviews accept a text-based PDF up to 5 MB and 20,000 extracted characters. The server parses the file in memory. Extracted text and interview responses are sent to Gemini for question generation and evaluation.
+- MongoDB stores completed interviews with the settings, questions, answers, scores and feedback. The original PDF and standalone extracted resume text are excluded from the saved report. Questions and answers can still contain details from the resume.
+- Authentication uses an HTTP-only cookie. Keep database credentials, signing secrets and the Gemini key in the server environment.
 
 ## Installation
 

@@ -1,254 +1,44 @@
-.result-container {
-    min-height: calc(100vh - 66px);
-
-    display: flex;
-    justify-content: center;
-    align-items: center;
-
-    padding: 40px 20px;
-
-    background: var(--paper);
-
-    font-family: var(--sans);
+.report { max-width: 990px; margin-block: 30px 65px; overflow-wrap: anywhere; }
+.report-nav { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-block: 22px; }
+.report h2 { font: 400 clamp(25px, 2.6vw, 33px)/1.15 var(--serif); letter-spacing: -.04em; margin-bottom: 15px; }
+.report header { align-items: center; }
+.report header p { margin-top: 10px; }
+.report p, .report li { line-height: 1.65; }
+.overall { font-size: 15px; color: var(--muted); }
+.overall span { display: block; font: 13px var(--mono); }
+.overall strong { font: 400 55px/1.15 var(--serif); color: var(--accent); }
+.score-breakdown, .report-notes { display: grid; grid-template-columns: 1.3fr 1fr; gap: 7%; padding-block: 34px; }
+.score-breakdown dl { margin: 0; }
+.score-breakdown dl div { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-bottom: 17px; font-size: 15px; }
+.score-breakdown dd { margin: 0; font-weight: 600; }
+.skill-bar { grid-column: 1 / -1; height: 5px; background: #e2e1d6; }
+.skill-bar span { display: block; height: 100%; background: var(--accent); }
+.report-notes { grid-template-columns: 1fr 1fr; padding: 29px; background: #e8eadf; }
+.report-notes ul { padding-left: 20px; }
+.report-notes li { margin-bottom: 8px; }
+.report-notes li::marker { color: var(--accent); }
+.transcript { margin-block: 38px; }
+.transcript details { border-bottom: 1px solid var(--line); }
+.transcript summary { padding: 19px 0; cursor: pointer; font: 500 21px/1.35 var(--serif); white-space: pre-wrap; }
+.transcript summary span { display: inline-block; margin-right: 14px; color: var(--accent); font: 600 14px var(--mono); }
+.answer-copy { padding: 0 0 24px 26px; }
+.answer-copy h3 { font: 600 14px var(--sans); margin-bottom: 6px; }
+.answer-copy p { white-space: pre-wrap; }
+.answer-note { margin-top: 18px; border-left: 3px solid var(--accent); padding: 15px 19px; background: var(--sheet); }
+.revision { margin-top: 10px; }
+.revision .field-label { margin-top: 12px; }
+.revision textarea + p { font-size: 14px; margin-top: 8px; color: var(--muted); }
+.printed-revision { display: none; }
+@media (max-width: 690px) {
+  .score-breakdown, .report-notes { grid-template-columns: 1fr; gap: 22px; }
+  .answer-copy { padding-left: 0; }
+  .report-notes { padding: 20px; }
 }
-
-
-/* Main card */
-
-.result-card {
-    width: 100%;
-    max-width: 860px;
-
-    padding: 40px;
-
-    background: var(--sheet);
-
-    border: 1px solid var(--line);
-    border-radius: 2px;
-}
-
-
-/* Heading */
-
-.result-card h1 {
-    margin: 0;
-
-    color: var(--ink);
-
-    font-family: var(--serif);
-
-    font-size: clamp(31px, 4vw, 44px);
-    line-height: 1.07;
-    letter-spacing: -.05em;
-    font-weight: 400;
-}
-
-.result-subtitle {
-    margin: 8px 0 26px;
-
-    padding-bottom: 24px;
-
-    color: var(--muted);
-
-    font-size: 15px;
-
-    border-bottom: 2px solid var(--ink);
-}
-
-
-/* Overall Score */
-
-.overall-score {
-    margin-bottom: 28px;
-
-    text-align: left;
-}
-
-.overall-score h2 {
-    margin: 0 0 4px;
-
-    color: var(--accent);
-
-    font-family: var(--serif);
-
-    font-size: 52px;
-    font-weight: 600;
-}
-
-.overall-score p {
-    color: var(--muted);
-
-    font-size: 12px;
-    font-weight: 600;
-
-    letter-spacing: .025em;
-}
-
-
-/* Score Section */
-
-.score-section {
-    display: grid;
-
-    grid-template-columns: repeat(4, 1fr);
-
-    margin-bottom: 28px;
-
-    border: 1px solid var(--line);
-    border-radius: 2px;
-}
-
-.score-section div {
-    padding: 20px 16px;
-
-    border-right: 1px solid var(--line);
-}
-
-.score-section div:last-child {
-    border-right: none;
-}
-
-.score-section div:hover {
-    background: var(--paper);
-}
-
-.score-section span {
-    display: block;
-
-    margin-bottom: 10px;
-
-    color: var(--muted);
-
-    font-size: 12px;
-    font-weight: 500;
-
-    letter-spacing: .025em;
-}
-
-.score-section strong {
-    color: var(--ink);
-
-    font-family: var(--serif);
-
-    font-size: 22px;
-    font-weight: 600;
-}
-
-
-/* Feedback */
-
-.feedback-section {
-    margin-top: 20px;
-
-    padding: 20px 0 0;
-    border-top: 1px solid var(--line);
-    border-radius: 2px;
-}
-
-.feedback-section h2 {
-    margin: 0 0 12px;
-
-    color: var(--ink);
-
-    font-family: var(--serif);
-
-    font-size: 16px;
-    font-weight: 600;
-}
-
-.feedback-section p {
-    margin: 0 0 8px;
-
-    color: var(--ink);
-
-    font-size: 15px;
-
-    line-height: 1.7;
-}
-
-
-/* Buttons */
-
-.result-actions {
-    display: flex;
-
-    gap: 12px;
-
-    margin-top: 32px;
-    padding-top: 24px;
-
-    border-top: 1px solid var(--line);
-}
-
-.result-actions button {
-    padding: 13px 26px;
-
-    background: transparent;
-
-    color: var(--ink);
-
-    border: 1px solid var(--ink);
-    border-radius: 2px;
-
-    font-family: var(--sans);
-
-    font-size: 12px;
-    font-weight: 600;
-
-    letter-spacing: .025em;
-
-    cursor: pointer;
-}
-
-.result-actions button:hover {
-    background: var(--ink);
-    color: white;
-}
-
-.result-actions button:last-child {
-    background: var(--accent);
-
-    color: white;
-
-    border-color: var(--accent);
-}
-
-.result-actions button:last-child:hover {
-    background: var(--accent-dark);
-}
-
-
-/* Mobile */
-
-@media (max-width: 768px) {
-
-    .result-card {
-        padding: 25px;
-    }
-
-    .overall-score h2 {
-        font-size: 40px;
-    }
-
-    .score-section {
-        grid-template-columns: repeat(2, 1fr);
-    }
-
-    .score-section div:nth-child(2) {
-        border-right: none;
-    }
-
-    .score-section div:nth-child(1),
-    .score-section div:nth-child(2) {
-        border-bottom: 1px solid var(--line);
-    }
-
-    .result-actions {
-        flex-direction: column;
-    }
-
-    .result-actions button {
-        width: 100%;
-    }
-
+@media print {
+  .masthead, .report-nav, .revision > :not(.printed-revision) { display: none; }
+  .printed-revision { display: block; }
+  body { background: white; }
+  .report { width: 100%; margin: 0; }
+  .transcript details, .report-notes section { break-inside: avoid; }
+  .transcript details::details-content { content-visibility: visible; }
 }
