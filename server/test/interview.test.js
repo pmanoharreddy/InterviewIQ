@@ -17,6 +17,8 @@ const user = { id: new Types.ObjectId().toString() };
 function response() {
     return {
         code: 200,
+        headers: {},
+        set(name, value) { this.headers[name] = value; return this; },
         status(code) { this.code = code; return this; },
         json(body) { this.body = body; return this; },
     };
@@ -126,16 +128,56 @@ test("a rate-limited request returns an actionable response immediately", async 
     const res = response();
     await startInterview({ body: settings }, res);
     assert.equal(res.code, 429);
+    assert.equal(res.headers["Retry-After"], undefined);
     assert.equal(ai.mock.callCount(), 1);
 });
 
-test("a Gemini deadline switches to Flash-Lite for the first question and follow-up", async t => {
+test("a long retry delay is readable and the header preserves the full duration", async t => {
+    const error = { details: [
+        { "@type": "type.googleapis.com/google.rpc.RetryInfo", retryDelay: "55720s" },
+    ] };
+    t.mock.method(globalThis, "fetch", () => Response.json({ error }, { status: 429 }));
+    const res = response();
+    await startInterview({ body: settings }, res);
+    assert.equal(res.code, 429);
+    assert.equal(res.headers["Retry-After"], "55720");
+    assert.match(res.body.message, /15h 29m/);
+});
+
+test("a rate-limited evaluation exposes only the wait time and can be retried safely", async t => {
+    const interviewId = new Types.ObjectId().toString();
+    const req = { user, body: { ...settings, interviewId, conversation: [turn] } };
+    const error = { message: "private quota information", details: [
+        { "@type": "type.googleapis.com/google.rpc.RetryInfo", retryDelay: "12.4s" },
+    ] };
+    const replies = [Response.json({ error }, { status: 429 }), modelResponse(evaluation)];
+    const ai = t.mock.method(globalThis, "fetch", () => replies.shift());
+    t.mock.method(Interview.collection, "findOne", () => null);
+    const write = t.mock.method(Interview.collection, "findOneAndUpdate", () => evaluation);
+    const failed = response();
+    await evaluateInterview(req, failed);
+    assert.equal(failed.code, 429);
+    assert.equal(failed.headers["Retry-After"], "13");
+    assert.match(failed.body.message, /13 seconds/);
+    assert.doesNotMatch(JSON.stringify(failed.body), /private quota information/);
+    assert.equal(ai.mock.callCount(), 1);
+    assert.equal(write.mock.callCount(), 0);
+    const retry = response();
+    await evaluateInterview(req, retry);
+    assert.equal(retry.code, 200);
+    assert.equal(retry.body.interviewId, interviewId);
+    assert.equal(write.mock.callCount(), 1);
+});
+
+test("questions use the fast model first and switch once on timeout", async t => {
     const question = "How did you handle a deadline that your team could not meet?";
     const next = { type: "FOLLOW_UP", question: "What did you tell the customer?" };
     const models = [];
-    t.mock.method(globalThis, "fetch", input => {
+    const deadlines = [];
+    t.mock.method(globalThis, "fetch", (input, options) => {
         const url = typeof input === "string" ? input : input.url || String(input);
         models.push(new URL(url).pathname.split("/").pop().split(":")[0]);
+        deadlines.push(new Headers(options?.headers || input.headers).get("X-Server-Timeout"));
         if (models.length % 2) {
             return Response.json({ error: { code: 504, message: "Deadline exceeded" } }, { status: 504 });
         }
@@ -151,8 +193,68 @@ test("a Gemini deadline switches to Flash-Lite for the first question and follow
     await submitAnswer({ body: { ...settings, currentQuestion: question, answer: turn.answer, questionNumber: 1 } }, followUp);
     assert.equal(followUp.body.type, next.type);
     assert.equal(followUp.body.nextQuestion, next.question);
-    const pair = ["gemini-flash-latest", "gemini-flash-lite-latest"];
+    const pair = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
     assert.deepEqual(models, [...pair, ...pair]);
+    assert.deepEqual(deadlines, ["10", "12", "10", "12"]);
+});
+
+test("a prolonged outage stops after one backup request", async t => {
+    const ai = t.mock.method(globalThis, "fetch", () =>
+        Response.json({ error: { code: 503, message: "Unavailable" } }, { status: 503 }));
+    const res = response();
+    await startInterview({ body: settings }, res);
+    assert.equal(res.code, 503);
+    assert.equal(res.body.success, false);
+    assert.equal(ai.mock.callCount(), 2);
+});
+
+test("follow-up prompts only offer valid actions, retaining topics and recent answers", async t => {
+    const prompts = [];
+    t.mock.method(globalThis, "fetch", (input, options) => {
+        prompts.push(JSON.parse(options.body));
+        return modelResponse({ type: "FOLLOW_UP", question: "What changed?" });
+    });
+    const conversation = [
+        { question: "An earlier topic", answer: "x".repeat(500) + "older detail" },
+        { question: "Recent topic", answer: "y".repeat(500) + "recent detail" },
+        turn,
+    ];
+    for (const questionNumber of [2, 3]) {
+        const res = response();
+        await submitAnswer({ body: { ...settings, currentQuestion: "Any examples?", answer: "We worked together.",
+            conversation, totalQuestions: 3, questionNumber } }, res);
+        assert.equal(res.code, 200);
+    }
+    const schemas = prompts.map(p => p.generationConfig.responseJsonSchema.properties.type.enum);
+    assert.deepEqual(schemas, [["NEXT_QUESTION", "FOLLOW_UP"], ["END_INTERVIEW", "FOLLOW_UP"]]);
+    const text = JSON.stringify(prompts[0].contents);
+    assert.match(text, /An earlier topic/);
+    assert.doesNotMatch(text, /older detail/);
+    assert.match(text, /recent detail/);
+});
+
+test("scoring recovers from a temporary failure and uses complete answers on both attempts", async t => {
+    const models = [];
+    const prompts = [];
+    const notes = ["Explain the result.", "Show the reasoning.", "Consider a trade-off."];
+    const conversation = [
+        { ...turn, answer: "x".repeat(500) + " full detail" }, turn, turn,
+    ];
+    t.mock.method(globalThis, "fetch", (input, options) => {
+        const url = typeof input === "string" ? input : input.url || String(input);
+        models.push(new URL(url).pathname.split("/").pop().split(":")[0]);
+        prompts.push(JSON.parse(options.body).contents);
+        if (models.length === 1) return Response.json({ error: { message: "Busy" } }, { status: 503 });
+        return modelResponse({ ...evaluation, answerNotes: notes });
+    });
+    const write = t.mock.method(Interview.collection, "findOneAndUpdate", (filter, update) => update.$setOnInsert);
+    const res = response();
+    await evaluateInterview({ user, body: { ...settings, totalQuestions: 3, conversation } }, res);
+    assert.equal(res.code, 200);
+    assert.deepEqual(models, ["gemini-flash-latest", "gemini-3.5-flash-lite"]);
+    for (const prompt of prompts) assert.match(JSON.stringify(prompt), /full detail/);
+    assert.deepEqual([...res.body.result.answerNotes], notes);
+    assert.equal(write.mock.callCount(), 1);
 });
 
 test("feedback keeps question numbers and follow-ups and drops misaligned notes", async t => {

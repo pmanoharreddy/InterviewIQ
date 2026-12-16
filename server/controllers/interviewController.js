@@ -26,6 +26,43 @@ function validSettings({ interviewType, role = "", difficulty, experience, total
         (interviewType !== "Technical" || hasText(role));
 }
 
+function retryDuration(seconds) {
+    if (seconds < 60) return seconds === 1 ? "1 second" : `${seconds} seconds`;
+    const minutes = Math.ceil(seconds / 60);
+    const hours = Math.floor(minutes / 60);
+    return [hours && `${hours}h`, minutes % 60 && `${minutes % 60}m`].filter(Boolean).join(" ");
+}
+
+function interviewError(res, error, message) {
+    console.error(message, error.status || error.name);
+    if (error.status === 429) {
+        let wait = 0;
+        // Only forward the retry duration, never quota details or account identifiers.
+        try {
+            const details = JSON.parse(error.message).error?.details;
+            const hint = details?.find(item => item["@type"] === "type.googleapis.com/google.rpc.RetryInfo");
+            const seconds = /^(\d+(?:\.\d+)?)s$/.exec(hint?.retryDelay);
+            if (seconds) wait = Math.ceil(Number(seconds[1]));
+        } catch {
+            // Some limit responses have no structured retry information.
+        }
+        const timed = Number.isSafeInteger(wait) && wait > 0;
+        if (timed) res.set("Retry-After", String(wait));
+        return res.status(429).json({
+            success: false,
+            message: timed ? `AI request limit reached. Try again in ${retryDuration(wait)}.`
+                : "AI request limit reached. Please try again later.",
+        });
+    }
+    if ([408, 500, 502, 503, 504].includes(error.status) || ["AbortError", "TimeoutError"].includes(error.name)) {
+        return res.status(503).json({
+            success: false,
+            message: "The interviewer is taking longer than usual. Please try again in a moment.",
+        });
+    }
+    return res.status(500).json({ success: false, message });
+}
+
 exports.startInterview = async (req, res) => {
     try {
         const settings = { ...req.body };
@@ -68,19 +105,7 @@ exports.startInterview = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Start interview error:", error.name);
-
-        if (error.status === 429) {
-            return res.status(429).json({
-                success: false,
-                message: "AI request limit reached. Please try again later."
-            });
-        }
-
-        return res.status(500).json({
-            success: false,
-            message: "Failed to start interview."
-        });
+        return interviewError(res, error, "Failed to start interview.");
     }
 };
 
@@ -132,19 +157,7 @@ exports.submitAnswer = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Submit answer error:", error.name);
-
-        if (error.status === 429) {
-            return res.status(429).json({
-                success: false,
-                message: "AI request limit reached. Please try again later."
-            });
-        }
-
-        return res.status(500).json({
-            success: false,
-            message: "Failed to process answer"
-        });
+        return interviewError(res, error, "Failed to process answer.");
     }
 };
 exports.evaluateInterview = async (req, res) => {
@@ -193,19 +206,7 @@ exports.evaluateInterview = async (req, res) => {
 
     } catch (error) {
 
-        console.error("Interview evaluation error:", error.name);
-
-        if (error.status === 429) {
-            return res.status(429).json({
-                success: false,
-                message: "AI request limit reached. Please try again later.",
-            });
-        }
-
-        return res.status(500).json({
-            success: false,
-            message: "Failed to evaluate interview.",
-        });
+        return interviewError(res, error, "Failed to evaluate interview.");
     }
 };
 exports.getInterviewHistory = async (req, res) => {

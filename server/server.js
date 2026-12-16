@@ -20,6 +20,8 @@ app.use(
     cors({
         origin: process.env.CLIENT_URL,
         credentials: true,
+        // Reuse the browser's preflight permission across consecutive answer submissions.
+        maxAge: 600,
     })
 );
 
