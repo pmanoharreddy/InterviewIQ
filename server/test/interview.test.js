@@ -129,6 +129,32 @@ test("a rate-limited request returns an actionable response immediately", async 
     assert.equal(ai.mock.callCount(), 1);
 });
 
+test("a Gemini deadline switches to Flash-Lite for the first question and follow-up", async t => {
+    const question = "How did you handle a deadline that your team could not meet?";
+    const next = { type: "FOLLOW_UP", question: "What did you tell the customer?" };
+    const models = [];
+    t.mock.method(globalThis, "fetch", input => {
+        const url = typeof input === "string" ? input : input.url || String(input);
+        models.push(new URL(url).pathname.split("/").pop().split(":")[0]);
+        if (models.length % 2) {
+            return Response.json({ error: { code: 504, message: "Deadline exceeded" } }, { status: 504 });
+        }
+        if (models.length === 2) {
+            return Response.json({ candidates: [{ content: { parts: [{ text: question }] } }] });
+        }
+        return modelResponse(next);
+    });
+    const first = response();
+    await startInterview({ body: settings }, first);
+    assert.equal(first.body.question, question);
+    const followUp = response();
+    await submitAnswer({ body: { ...settings, currentQuestion: question, answer: turn.answer, questionNumber: 1 } }, followUp);
+    assert.equal(followUp.body.type, next.type);
+    assert.equal(followUp.body.nextQuestion, next.question);
+    const pair = ["gemini-flash-latest", "gemini-flash-lite-latest"];
+    assert.deepEqual(models, [...pair, ...pair]);
+});
+
 test("feedback keeps question numbers and follow-ups and drops misaligned notes", async t => {
     const conversation = [
         { ...turn, questionNumber: 1 },
