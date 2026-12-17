@@ -4,7 +4,7 @@ import { problems } from "../src/coding/problems.js";
 import { customCase, interviewAnswer, starter } from "../src/coding/solution.js";
 import { runJavaScript } from "../src/coding/javascript.js";
 import { pythonRunner } from "../src/coding/python.js";
-import { resultFor } from "../src/coding/run.js";
+import { resultFor, runCases } from "../src/coding/run.js";
 
 const solutions = {
   repeat: "const seen = new Set(); for(const n of x) {if(seen.has(n)) return n; seen.add(n)} return null",
@@ -106,6 +106,19 @@ test("Python runs every example and edge case, captures prints and reports error
   } finally {
     await runner.close();
   }
+});
+
+test("an exception on one case preserves earlier results and runs the next input", async () => {
+  const code = "def solve(x):\n    return 10 / x";
+  const cases = [2, 0, 5].map(input => ({ input, expected: input ? 10 / input : null }));
+  const controller = new AbortController();
+  const results = await runCases("python", code, cases, controller.signal);
+  assert.deepEqual(results.map(r => r.passed), [true, false, true]);
+  assert.match(results[1].error, /zero/i);
+  assert.equal(results[2].output, "2");
+  await assert.rejects(runCases("python", code, [cases[1]], controller.signal), /zero/i);
+  controller.abort();
+  await assert.rejects(runCases("python", code, cases, controller.signal), { name: "AbortError" });
 });
 
 test("custom tests distinguish missing expectations and null, rejecting invalid input", () => {

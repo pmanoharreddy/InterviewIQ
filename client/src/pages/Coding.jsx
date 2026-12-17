@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { problems } from "../coding/problems";
 import CodeWorkspace from "../coding/CodeWorkspace";
 import "./Coding.css";
@@ -73,10 +73,12 @@ function PracticeProblem({ problem, index, onPick }) {
 
 export default function Coding() {
   const [params, setParams] = useSearchParams();
+  const { state } = useLocation();
+  const previous = state?.practiceQuestion;
   const index = Math.max(0, problems.findIndex(p => p.id === params.get("problem")));
   const problem = problems[index];
   function pick(next) {
-    setParams({ problem: problems[next].id });
+    setParams({ problem: problems[next].id }, { state });
     window.scrollTo(0, 0);
   }
   return (
@@ -84,7 +86,7 @@ export default function Coding() {
       <header className="masthead">
         <nav className="wrap workspace-nav coding-nav" aria-label="Coding navigation">
           <Link to="/" className="wordmark">InterviewIQ</Link>
-          <Link to="/practice">Practice</Link>
+          <Link to={previous ? `/practice?question=${previous}` : "/practice"}>Practice</Link>
           <Link to="/interview?format=DSA">Interview →</Link>
         </nav>
       </header>

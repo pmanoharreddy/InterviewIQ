@@ -2,18 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../config";
 import { notifyAccountChanged, watchAccount } from "../session";
-
-const draftKey = "interviewiq:practice";
-
-function readDraft(userId) {
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(draftKey));
-    if (saved?.owner === userId && saved.session?.firstQuestion) return saved.session;
-  } catch {
-    // Private browsing may disable storage. The active interview can still use memory.
-  }
-  return null;
-}
+import { browserKey, clearDrafts, persistDraft, readDraft } from "../draftStorage";
 
 function SessionCheck({ pathname, error }) {
   const [slow, setSlow] = useState(false);
@@ -47,32 +36,44 @@ function Workspace({ user }) {
   const navigate = useNavigate();
   const [draft, setDraft] = useState(() => readDraft(user.id));
   const [latestReport, setLatestReport] = useState(null);
-  const [storageAvailable, setStorageAvailable] = useState(true);
+  const [storage, setStorage] = useState(() => draft?.keepOnDevice ? "browser" : "tab");
+  const [externalRevision, setExternalRevision] = useState(0);
 
-  const saveDraft = useCallback(session => {
-    setDraft(session);
-    try {
-      if (session) sessionStorage.setItem(draftKey, JSON.stringify({ owner: user.id, session }));
-      else sessionStorage.removeItem(draftKey);
-      setStorageAvailable(true);
-    } catch {
-      setStorageAvailable(false);
+  function saveDraft(session) {
+    const next = persistDraft(user.id, session, draft);
+    setStorage(next.storage);
+    setDraft(next.draft);
+  }
+
+  const privateDraft = Boolean(draft && !draft.keepOnDevice);
+  useEffect(() => {
+    if (privateDraft || storage === "memory") return;
+    function sync(event) {
+      if (event.key !== browserKey(user.id) && event.key !== null) return;
+      const saved = readDraft(user.id);
+      setDraft(saved);
+      setStorage(saved?.keepOnDevice ? "browser" : "tab");
+      setExternalRevision(value => value + 1);
     }
-  }, [user.id]);
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, [user.id, privateDraft, storage]);
+
+  const leaveAccount = useCallback(() => {
+    clearDrafts(user.id);
+    setDraft(null);
+    navigate("/login", { replace: true });
+  }, [navigate, user.id]);
 
   async function signOut() {
     await api.post("/auth/logout");
     notifyAccountChanged(null);
-    saveDraft(null);
-    navigate("/login", { replace: true });
+    leaveAccount();
   }
 
-  useEffect(() => watchAccount(user.id, () => {
-    saveDraft(null);
-    navigate("/login", { replace: true });
-  }), [navigate, user.id, saveDraft]);
+  useEffect(() => watchAccount(user.id, leaveAccount), [user.id, leaveAccount]);
 
-  return <Outlet context={{ user, draft, saveDraft, storageAvailable, signOut, latestReport, setLatestReport }} />;
+  return <Outlet context={{ user, draft, saveDraft, storage, externalRevision, signOut, latestReport, setLatestReport }} />;
 }
 
 export default function ProtectedRoute() {

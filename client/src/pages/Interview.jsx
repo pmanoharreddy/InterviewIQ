@@ -21,9 +21,10 @@ const descriptions = {
 export default function Interview() {
   const { state, search } = useLocation();
   const navigate = useNavigate();
-  const { draft, saveDraft } = useOutletContext();
+  const { draft, saveDraft, externalRevision } = useOutletContext();
+  const format = new URLSearchParams(search).get("format");
   const [settings, setSettings] = useState(() => ({
-    interviewType: new URLSearchParams(search).get("format") === "DSA" ? "DSA" : "Technical",
+    interviewType: Object.hasOwn(formats, format) ? format : "Technical",
     role: "", experience: "Fresher",
     difficulty: "Medium", totalQuestions: 10, ...state?.settings,
   }));
@@ -32,7 +33,7 @@ export default function Interview() {
   const [loading, setLoading] = useState(false);
   const [replaceDraft, setReplaceDraft] = useState(false);
   const request = useRef(null);
-  useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => () => request.current?.abort(), [externalRevision]);
 
   function change(event) {
     const { name, value } = event.target;
@@ -45,7 +46,7 @@ export default function Interview() {
 
   async function start(event) {
     event.preventDefault();
-    if (loading || (draft && !replaceDraft)) return;
+    if (request.current || (draft && !replaceDraft)) return;
     if (resume?.size > 5 * 1024 * 1024) {
       setError("Choose a PDF that is 5 MB or smaller.");
       return;
@@ -61,6 +62,7 @@ export default function Interview() {
       const { data } = await api.post("/interview/start", body, {
         signal: controller.signal, timeout: 110000,
       });
+      controller.signal.throwIfAborted();
       if (!data.question || !data.interviewId) throw new Error("Incomplete session");
       saveDraft({
         ...settings, firstQuestion: data.question, interviewId: data.interviewId,
@@ -70,6 +72,7 @@ export default function Interview() {
     } catch (err) {
       if (!controller.signal.aborted) setError(requestError(err, "Could not start the interview. Try again."));
     } finally {
+      request.current = null;
       setLoading(false);
     }
   }
@@ -129,7 +132,9 @@ export default function Interview() {
               </label>
             ))}
           </fieldset>
-          <p>Each question can have one follow-up. Your draft stays in this tab until you finish or sign out.</p>
+          <p>Each question can have one follow-up. {settings.interviewType === "Resume"
+            ? "Resume drafts stay in this tab only."
+            : "Drafts stay in this tab unless you choose to keep one in this browser."}</p>
           {draft && (
             <label className="replace-draft">
               <input type="checkbox" required checked={replaceDraft} disabled={loading}
@@ -141,6 +146,9 @@ export default function Interview() {
           <button className="ink-link" disabled={loading || (draft && !replaceDraft)}>
             {loading ? "Preparing your first question…" : "Start interview →"}
           </button>
+          {loading && <button type="button" className="quiet stop-waiting" onClick={() => request.current?.abort()}>
+            Stop waiting
+          </button>}
           {error && <Link className="quiet" to="/practice">Try a sample question</Link>}
         </aside>
       </form>

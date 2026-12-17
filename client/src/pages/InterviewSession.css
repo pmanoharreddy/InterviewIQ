@@ -11,6 +11,9 @@
 .answer-caption { font-weight: 600; margin-bottom: 9px; }
 .answer-caption span, .submit-row span { color: var(--muted); font-size: 14px; font-weight: 400; }
 .submit-row { margin-top: 15px; }
+.save-options { display: grid; gap: 6px; line-height: 1.45; }
+.save-options label { display: flex; align-items: center; gap: 9px; cursor: pointer; font-weight: 600; font-size: 15px; }
+.save-options input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
 .session-paper .error { margin-top: 16px; }
 .coding-session { width: min(1200px, calc(100% - 42px)); margin-top: 30px; }
 .session-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); gap: 36px; margin-bottom: 26px; }

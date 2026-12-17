@@ -1,10 +1,12 @@
-// A fresh interpreter context for each input keeps cases independent.
+// A failed worker cannot be reused for later cases, unlike a failed user solution.
+class WorkerError extends Error {}
+
 function javascriptRunner(signal) {
   const worker = new Worker(new URL("./javascript.worker.js", import.meta.url), { type: "module" });
   return {
     run(code, input) {
       return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => finish(new Error("Runner timed out. Try again.")), 12000);
+        const timer = setTimeout(() => finish(new WorkerError("Runner timed out. Try again.")), 12000);
         const abort = () => finish(signal.reason);
         function finish(error, result) {
           clearTimeout(timer);
@@ -13,7 +15,7 @@ function javascriptRunner(signal) {
           else resolve(result);
         }
         signal.addEventListener("abort", abort, { once: true });
-        worker.onerror = () => finish(new Error("Could not load the JavaScript runner. Refresh and retry."));
+        worker.onerror = () => finish(new WorkerError("Could not load the JavaScript runner. Refresh and retry."));
         worker.onmessage = ({ data }) => finish(data.error && new Error(data.error), data.result);
         worker.postMessage({ code, input });
       });
@@ -45,7 +47,7 @@ export function resultFor(test, { value, logs }) {
 
 export async function runCases(language, code, cases, signal, onReady) {
   const runner = language === "python"
-    ? await (await import("./python")).pythonRunner(signal)
+    ? await (await import("./python.js")).pythonRunner(signal)
     : javascriptRunner(signal);
   const results = [];
   try {
@@ -57,8 +59,8 @@ export async function runCases(language, code, cases, signal, onReady) {
         const raw = await runner.run(code, test.input);
         results.push(resultFor(test, raw));
       } catch (error) {
-        if (signal.aborted || cases.length === 1) throw error;
-        throw new Error("Case " + (results.length + 1) + " · " + error.message, { cause: error });
+        if (signal.aborted || error instanceof WorkerError || cases.length === 1) throw error;
+        results.push({ ...test, passed: false, error: (error.message || "Execution failed.").slice(0, 600) });
       }
     }
     return results;

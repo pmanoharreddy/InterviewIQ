@@ -123,6 +123,24 @@ test("paginated search treats punctuation literally and leaves answers out of su
     assert.equal(res.body.total, 21);
 });
 
+test("history search recognizes format labels without dropping the account or format filter", async t => {
+    const filters = [];
+    t.mock.method(Interview.collection, "find", filter => {
+        filters.push(filter);
+        return { toArray: async () => [] };
+    });
+    t.mock.method(Interview.collection, "countDocuments", () => 0);
+    for (const [q, format] of [["Algorithm", "DSA"], ["behavioral", "HR"]]) {
+        const res = response();
+        await getInterviewHistory({ user, query: { q, page: "1", format } }, res);
+        assert.equal(res.code, 200);
+        const filter = filters.at(-1);
+        assert.equal(String(filter.user), user.id);
+        assert.equal(filter.interviewType, format);
+        assert.ok(filter.$or.some(condition => condition.interviewType === format));
+    }
+});
+
 test("a rate-limited request returns an actionable response immediately", async t => {
     const ai = t.mock.method(globalThis, "fetch", () => Response.json({ error: { message: "Quota reached" } }, { status: 429 }));
     const res = response();

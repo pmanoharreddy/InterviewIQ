@@ -1,5 +1,5 @@
-import { BrowserRouter, Link, Routes, Route, useLocation } from "react-router-dom";
-import { lazy, Suspense, useEffect } from "react";
+import { BrowserRouter, Link, Outlet, Routes, Route, useLocation } from "react-router-dom";
+import { lazy, Suspense, useEffect, useState } from "react";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
@@ -14,6 +14,12 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import PublicRoute from "./components/PublicRoute";
 
 const Coding = lazy(() => import("./pages/Coding"));
+
+// Keep written answers in memory while switching between the two practice pages.
+function PracticeLayout() {
+  const [drafts, setDrafts] = useState({});
+  return <Outlet context={{ drafts, setDrafts }} />;
+}
 
 function ScrollToPage() {
   const { pathname, hash } = useLocation();
@@ -31,8 +37,10 @@ export default function App() {
         <Route path="/" element={<PublicRoute><Landing /></PublicRoute>} />
         <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
         <Route path="/signup" element={<PublicRoute><Signup /></PublicRoute>} />
-        <Route path="/practice" element={<QuickPractice />} />
-        <Route path="/coding" element={<Suspense fallback={<p className="page-message" role="status">Opening coding practice…</p>}><Coding /></Suspense>} />
+        <Route element={<PracticeLayout />}>
+          <Route path="/practice" element={<QuickPractice />} />
+          <Route path="/coding" element={<Suspense fallback={<p className="page-message" role="status">Opening coding practice…</p>}><Coding /></Suspense>} />
+        </Route>
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/interview" element={<Interview />} />

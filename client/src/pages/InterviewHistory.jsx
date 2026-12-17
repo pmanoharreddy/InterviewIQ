@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useOutletContext, useSearchParams } from "react-router-dom";
 import { api, requestError } from "../config";
 import { formats } from "../interviews";
 import InterviewList from "../components/InterviewList";
+import ResumeDraft from "../components/ResumeDraft";
 import "./InterviewHistory.css";
 
 function HistoryResults({ params, changePage, clear }) {
+  const { draft } = useOutletContext();
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -14,7 +16,10 @@ function HistoryResults({ params, changePage, clear }) {
   useEffect(() => {
     const controller = new AbortController();
     api.get("/interview/history", { params: { page, q, format }, signal: controller.signal })
-      .then(({ data }) => setResult(data))
+      .then(({ data }) => {
+        if (!Array.isArray(data?.interviews)) throw new Error("Missing interviews");
+        setResult(data);
+      })
       .catch(err => {
         if (!controller.signal.aborted) setError(requestError(err, "Could not load your history."));
       });
@@ -31,6 +36,8 @@ function HistoryResults({ params, changePage, clear }) {
     <div className="first-interview">
       {format || q || page > 1 ? (
         <><h2>No matching interviews</h2><button className="quiet" onClick={clear}>Clear filters</button></>
+      ) : draft ? (
+        <><h2>No completed interviews yet</h2><p>Your report will appear here after you finish your interview.</p></>
       ) : (
         <><h2>Your first interview starts here</h2><Link className="quiet" to="/interview">Set up an interview →</Link></>
       )}
@@ -74,9 +81,10 @@ export default function InterviewHistory() {
         <h1>Interview history</h1>
         <Link to="/interview" className="ink-link">New interview →</Link>
       </div>
+      <ResumeDraft />
       <form key={`filters-${searchKey}`} onSubmit={filter}>
         <label>Search interviews
-          <input type="search" name="q" defaultValue={q} placeholder="Role, difficulty or question" maxLength={80} />
+          <input type="search" name="q" defaultValue={q} placeholder="Role, format, difficulty or question" maxLength={80} />
         </label>
         <label>Format
           <select name="format" defaultValue={format}>

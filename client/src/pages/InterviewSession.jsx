@@ -3,20 +3,28 @@ import { Link, Navigate, useLocation, useOutletContext } from "react-router-dom"
 import { api, requestError } from "../config";
 import { settingsFor, titleFor } from "../interviews";
 import { activeCode, interviewAnswer } from "../coding/solution";
+import { canKeepDraft } from "../draftStorage";
 import "./InterviewSession.css";
 
 const CodeWorkspace = lazy(() => import("../coding/CodeWorkspace"));
+const storageMessages = {
+  browser: "Saved in this browser until you finish, discard or sign out.",
+  tab: "Draft saved in this tab only.",
+  tabFallback: "Couldn’t keep this draft in the browser. It’s saved in this tab only.",
+  memory: "Storage unavailable. Keep this page open.",
+  conflict: "Another draft is saved in this browser. This one stays in this tab.",
+};
 
 export default function InterviewSession() {
   const { state } = useLocation();
-  const { draft, saveDraft, storageAvailable, setLatestReport } = useOutletContext();
+  const { draft, saveDraft, storage, externalRevision, setLatestReport } = useOutletContext();
   const session = draft || state;
   const [reportPath, setReportPath] = useState("");
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const request = useRef(null);
   const heading = useRef(null);
-  useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => () => request.current?.abort(), [externalRevision]);
 
   if (reportPath) return <Navigate to={reportPath} replace />;
   if (!session?.firstQuestion) return <Navigate to="/interview" replace />;
@@ -36,6 +44,7 @@ export default function InterviewSession() {
     const { data } = await api.post("/interview/evaluate", {
       ...settings, interviewId, conversation: turns,
     }, { signal, timeout: 110000 });
+    signal.throwIfAborted();
     if (!data.result) throw new Error("Missing feedback");
     const reportId = data.interviewId || interviewId;
     // Keep the transcript out of browser history. Reloads read the saved report by ID.
@@ -60,6 +69,7 @@ export default function InterviewSession() {
         ...settings, currentQuestion, answer: submission, questionNumber, followUp, conversation,
         resumeText: session.resumeText,
       }, { signal: controller.signal, timeout: 110000 });
+      controller.signal.throwIfAborted();
 
       const turns = [...conversation, { question: currentQuestion, answer: submission, questionNumber, followUp }];
       if (data.type === "END_INTERVIEW") {
@@ -115,7 +125,7 @@ export default function InterviewSession() {
           </div>}
         </div>
         {isCoding && <Suspense fallback={<p role="status">Opening the editor…</p>}>
-          <CodeWorkspace key={conversation.length} draft={coding} disabled={busy}
+          <CodeWorkspace key={`${conversation.length}-${externalRevision}`} draft={coding} disabled={busy}
             onChange={next => saveDraft({ ...session, coding: next })} />
         </Suspense>}
       </div>
@@ -141,11 +151,25 @@ export default function InterviewSession() {
         {tooLong && <p role="alert" className="error">Shorten the combined code and explanation to 12,000 characters.</p>}
         {error && <p role="alert" className="error">{error}</p>}
         <div className="submit-row">
-          <span role="status">{status || (storageAvailable
-            ? "Draft saved in this tab" : "Storage unavailable. Keep this page open.")}</span>
-          <button className="ink-link" disabled={busy || !canSubmit}>
-            {evaluationPending ? "Get feedback" : "Submit answer →"}
-          </button>
+          <div className="save-options">
+            {canKeepDraft(session) && (
+              <label>
+                <input type="checkbox" checked={Boolean(session.keepOnDevice)} disabled={busy}
+                  onChange={event => saveDraft({ ...session, keepOnDevice: event.target.checked })} />
+                Keep this draft after closing the tab
+              </label>
+            )}
+            <span role="status">{status || storageMessages[storage]}</span>
+          </div>
+          {busy ? (
+            <button type="button" className="quiet stop-waiting" onClick={() => request.current?.abort()}>
+              Stop waiting
+            </button>
+          ) : (
+            <button className="ink-link" disabled={!canSubmit}>
+              {evaluationPending ? "Get feedback" : "Submit answer →"}
+            </button>
+          )}
         </div>
       </form>
       {conversation.length > 0 && (

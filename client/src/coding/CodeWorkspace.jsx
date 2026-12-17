@@ -24,7 +24,7 @@ function Cases({ tests, results, selected, onSelect }) {
       <dl className="case-data">
         <div><dt>Input</dt><dd>{JSON.stringify(test.input)}</dd></div>
         <div><dt>Expected</dt><dd>{JSON.stringify(test.expected)}</dd></div>
-        {result && <div><dt>Returned</dt><dd>{result.output}</dd></div>}
+        {result && <div><dt>Returned</dt><dd>{result.error ? "No result" : result.output}</dd></div>}
       </dl>
     </>
   );
@@ -162,6 +162,7 @@ export default function CodeWorkspace({ problem, draft, onChange, disabled = fal
         ) : (
           <Cases tests={problem.cases} results={results} selected={selected} onSelect={setSelected} />
         )}
+        {result?.error && <pre role="alert" className="run-error">Case {selected + 1} · {result.error}</pre>}
         {result?.logs && <div className="run-logs">Console<pre>{result.logs}</pre></div>}
       </div>
     </section>

@@ -8,6 +8,7 @@ const pdf = require("pdf-parse");
 const { Types } = require("mongoose");
 
 const formats = ["HR", "Technical", "DSA", "Resume"];
+const formatLabels = { HR: "Behavioral", DSA: "Algorithms" };
 const hasText = value => typeof value === "string" && value.trim().length > 0;
 const validTurns = (turns, limit) => Array.isArray(turns) && turns.length <= limit && turns.every(turn =>
     hasText(turn?.question) && turn.question.length <= 12000 &&
@@ -228,6 +229,10 @@ exports.getInterviewHistory = async (req, res) => {
             const search = new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
             filter.$or = ["role", "interviewType", "difficulty", "experience", "conversation.question"]
                 .map(key => ({ [key]: search }));
+            // Search the labels people see in the UI as well as the stored format codes.
+            for (const [code, label] of Object.entries(formatLabels)) {
+                if (search.test(label)) filter.$or.push({ interviewType: code });
+            }
         }
 
         const size = 10;

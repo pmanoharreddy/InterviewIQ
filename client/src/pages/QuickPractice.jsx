@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useRef } from "react";
+import { Link, useOutletContext, useSearchParams } from "react-router-dom";
+import { formats } from "../interviews";
 import { questions } from "../practiceQuestions";
 import "./QuickPractice.css";
 
@@ -10,7 +11,8 @@ export default function QuickPractice() {
   const item = questions[current];
   const notes = useRef(null);
   const prompt = useRef(null);
-  const [drafts, setDrafts] = useState({});
+  const { drafts, setDrafts } = useOutletContext();
+  const format = Object.keys(formats).find(key => formats[key] === item.format);
   const draft = drafts[current] || { answer: "", checked: [], reviewing: false };
   const update = change => setDrafts(prev => ({ ...prev, [current]: { ...draft, ...change } }));
 
@@ -31,19 +33,20 @@ export default function QuickPractice() {
       <header className="masthead">
         <nav className="wrap workspace-nav">
           <Link to="/" className="wordmark">InterviewIQ</Link>
-          <Link to="/signup">Full interview →</Link>
+          <Link to={`/interview?format=${format}`}>Full interview →</Link>
         </nav>
       </header>
       <main className="quick wrap">
         <div className="spread-heading">
           <h1>Quick practice</h1>
-          <p>Self-review · Your answers stay on this page.</p>
+          <p>Answers stay until you refresh or leave practice.</p>
         </div>
         <div className="quick-layout" key={current}>
           <section>
             <div className="file-meta"><span>{item.format}</span><span>{current + 1} / {questions.length}</span></div>
             <h2 ref={prompt} tabIndex={-1} aria-live="polite">{item.prompt}</h2>
-            {item.problem && <Link className="quiet" to={"/coding?problem=" + item.problem}>Solve in the code editor →</Link>}
+            {item.problem && <Link className="quiet" to={"/coding?problem=" + item.problem}
+              state={{ practiceQuestion: current + 1 }}>Solve in the code editor →</Link>}
             <label className="field-label" htmlFor="draft">Your answer</label>
             <textarea id="draft" value={draft.answer} rows={7} placeholder="How would you answer in an interview?"
               onChange={e => update({ answer: e.target.value })} />

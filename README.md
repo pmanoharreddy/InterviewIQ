@@ -6,7 +6,7 @@ Practice an interview, review the reasoning behind your answers, and try a stron
 
 ## Quick practice
 
-Open `/practice` to try eight sample questions without an account or a running backend. Choose a question, draft an answer, then compare it with an example and a checklist. Switching questions keeps your work until you leave or reload the page. Guest answers stay in memory in the browser.
+Open `/practice` to try eight sample questions without an account or a running backend. Choose a question, draft an answer, then compare it with an example and a checklist. Written answers and checklists stay in memory while you switch questions or visit the coding editor. Refreshing or leaving both practice pages clears them.
 
 ## Coding practice
 
@@ -20,7 +20,7 @@ Code runs in browser workers using WebAssembly. QuickJS runs JavaScript and Mont
 
 1. Sign in and choose a technical, algorithms, behavioral, or resume interview. Technical interviews support eight roles.
 2. Pick an experience level, difficulty and 3, 5, or 10 main questions. The interviewer can ask one follow-up per question.
-3. Submit each answer using the button or Ctrl/Command + Enter. Use **Pause & exit** to return to the journal. Resume in the same tab. If feedback fails, retry from the last step.
+3. Submit each answer using the button or Ctrl/Command + Enter. Use **Pause & exit** to return to the journal. Resume from the journal, History or New interview. **Stop waiting** cancels the browser request and keeps your work available for a retry. A request already received by the server may still finish.
 4. Open a report to review your score breakdown, strengths, suggested improvements and answer notes when available. Rewrite any answer alongside the original. Print or save a PDF to keep the revision. Revisions stay on the page and do not change the saved score.
 5. Compare recent scores in the journal, repeat a setup, or search history by question, role, experience or difficulty. Each saved report has a private link under `/history/:id`.
 
@@ -28,7 +28,8 @@ The **Algorithms** interview includes the editor with custom input. In the edito
 
 ## Where the data goes
 
-- The active interview uses browser session storage in the current tab, including any extracted resume text. Finish, discard, or sign out to clear it. If storage is unavailable, stay on the page to keep working.
+- The active interview uses the current tab's session storage by default. For technical, algorithms and behavioral interviews, you can select **Keep this draft after closing the tab** to store one unfinished interview per account in this browser's local storage. This includes answers, code and custom test inputs. Use this option on a private device. You can uncheck it to return to tab-only storage. Resume interviews always stay in the current tab.
+- Completing, discarding or replacing an interview clears its draft. Signing out clears the account's saved browser draft and the active tab draft. Drafts don't sync across devices. If storage is unavailable, keep the page open.
 - Resume interviews accept a text-based PDF up to 5 MB and 20,000 extracted characters. The server parses the file in memory. Extracted text and interview responses are sent to Gemini for question generation and evaluation.
 - MongoDB stores completed interviews with the settings, questions, answers, scores and feedback. The original PDF and standalone extracted resume text are excluded from the saved report. Questions and answers can still contain details from the resume.
 - Authentication uses an HTTP-only cookie. Keep database credentials, signing secrets and the Gemini key in the server environment.

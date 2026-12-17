@@ -34,7 +34,10 @@ export default function Dashboard() {
   useEffect(() => {
     const controller = new AbortController();
     api.get("/interview/dashboard", { signal: controller.signal })
-      .then(({ data }) => setDashboard(data))
+      .then(({ data }) => {
+        if (!data?.analytics || !Array.isArray(data.recentInterviews)) throw new Error("Missing scores");
+        setDashboard(data);
+      })
       .catch(() => {
         if (!controller.signal.aborted) setError("Your scores could not be loaded.");
       });
@@ -88,7 +91,8 @@ export default function Dashboard() {
       ) : (
         <div className="first-interview">
           <h2>{draft ? "Finish your first interview" : "Start with three questions"}</h2>
-          <p>Completed interviews appear here with your scores, answers and feedback.</p>
+          <p>{draft ? "Resume the interview above to get your first score and feedback."
+            : "Completed interviews appear here with your scores, answers and feedback."}</p>
           {!draft && <Link to="/interview" state={{ settings: { totalQuestions: 3 } }} className="quiet">Set up a short interview →</Link>}
         </div>
       ))}
