@@ -55,10 +55,16 @@ function interviewError(res, error, message) {
                 : "AI request limit reached. Please try again later.",
         });
     }
+    if (error.cause?.code === "INCOMPLETE_GENERATION") {
+        return res.status(503).json({
+            success: false,
+            message: "The interviewer couldn’t generate a complete response. Please try again.",
+        });
+    }
     if ([408, 500, 502, 503, 504].includes(error.status) || ["AbortError", "TimeoutError"].includes(error.name)) {
         return res.status(503).json({
             success: false,
-            message: "The interviewer is taking longer than usual. Please try again in a moment.",
+            message: "The interviewer is temporarily unavailable. Please try again in a moment.",
         });
     }
     return res.status(500).json({ success: false, message });

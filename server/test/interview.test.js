@@ -28,6 +28,52 @@ function modelResponse(value) {
     return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(value) }] } }] });
 }
 
+const algorithms = { ...settings, interviewType: "DSA", role: "", totalQuestions: "3" };
+const shortProblem = "Given an array of integers, return the length of its longest contiguous subarray with sum zero. Return zero if none exists.";
+const questionResponse = (text, finishReason = "STOP") =>
+    Response.json({ candidates: [{ finishReason, content: { parts: [{ text }] } }] });
+
+test("three-question Algorithms starts on a complete compact problem without a second request", async t => {
+    const ai = t.mock.method(globalThis, "fetch", () => questionResponse("```text\n" + shortProblem + "\n```"));
+    const res = response();
+    await startInterview({ body: algorithms }, res);
+    assert.equal(res.code, 200);
+    assert.equal(res.body.totalQuestions, 3);
+    assert.equal(res.body.question, shortProblem);
+    assert.ok(Types.ObjectId.isValid(res.body.interviewId));
+    assert.equal(ai.mock.callCount(), 1);
+});
+
+test("Algorithms retries truncated output even when it ends with punctuation", async t => {
+    const replies = [questionResponse(shortProblem, "MAX_TOKENS"), questionResponse(shortProblem)];
+    t.mock.method(globalThis, "fetch", () => replies.shift());
+    const res = response();
+    await startInterview({ body: algorithms }, res);
+    assert.equal(res.code, 200);
+    assert.equal(res.body.question, shortProblem);
+    assert.equal(replies.length, 0);
+});
+
+test("unusable Algorithms questions return a recoverable service error", async t => {
+    const replies = [questionResponse("Given the array"), questionResponse("")];
+    t.mock.method(globalThis, "fetch", () => replies.shift());
+    const res = response();
+    await startInterview({ body: algorithms }, res);
+    assert.equal(res.code, 503);
+    assert.match(res.body.message, /complete response/);
+    assert.equal(replies.length, 0);
+});
+
+test("a provider credential rejection is distinct from an expired InterviewIQ session", async t => {
+    const ai = t.mock.method(globalThis, "fetch", () =>
+        Response.json({ error: { message: "private provider details" } }, { status: 403 }));
+    const res = response();
+    await startInterview({ body: algorithms }, res);
+    assert.equal(res.code, 503);
+    assert.doesNotMatch(res.body.message, /private/);
+    assert.equal(ai.mock.callCount(), 1);
+});
+
 test("a resume interview requires a readable PDF before requesting a question", async t => {
     const ai = t.mock.method(globalThis, "fetch", () => { throw Error("Unexpected AI request"); });
     for (const buffer of [null, Buffer.from("A Word document"), Buffer.from("%PDF-unreadable")]) {

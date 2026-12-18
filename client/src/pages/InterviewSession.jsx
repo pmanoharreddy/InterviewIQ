@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useOutletContext } from "react-router-dom"
 import { api, requestError } from "../config";
 import { settingsFor, titleFor } from "../interviews";
 import { activeCode, interviewAnswer } from "../coding/solution";
+import { nextBuiltInQuestion } from "../coding/interviewQuestions";
 import { canKeepDraft } from "../draftStorage";
 import "./InterviewSession.css";
 
@@ -34,6 +35,7 @@ export default function InterviewSession() {
   const settings = settingsFor(session);
   const busy = Boolean(status);
   const isCoding = settings.interviewType === "DSA" && !evaluationPending;
+  const builtIn = isCoding && session.builtInQuestions;
   const coding = session.coding || {};
   const submission = interviewAnswer(session);
   const tooLong = submission.length > 12000;
@@ -64,12 +66,18 @@ export default function InterviewSession() {
         await evaluate(conversation, controller.signal);
         return;
       }
-      setStatus("Reviewing your answer…");
-      const { data } = await api.post("/interview/answer", {
-        ...settings, currentQuestion, answer: submission, questionNumber, followUp, conversation,
-        resumeText: session.resumeText,
-      }, { signal: controller.signal, timeout: 110000 });
-      controller.signal.throwIfAborted();
+      let data;
+      if (builtIn) {
+        data = nextBuiltInQuestion(builtIn, questionNumber);
+      } else {
+        setStatus("Reviewing your answer…");
+        const response = await api.post("/interview/answer", {
+          ...settings, currentQuestion, answer: submission, questionNumber, followUp, conversation,
+          resumeText: session.resumeText,
+        }, { signal: controller.signal, timeout: 110000 });
+        controller.signal.throwIfAborted();
+        data = response.data;
+      }
 
       const turns = [...conversation, { question: currentQuestion, answer: submission, questionNumber, followUp }];
       if (data.type === "END_INTERVIEW") {
@@ -116,11 +124,12 @@ export default function InterviewSession() {
       </div>
       <div className={isCoding ? "session-split" : undefined}>
         <div aria-live="polite">
-          <p className="session-position">Question {questionNumber} of {settings.totalQuestions}{followUp && " · Follow-up"}</p>
+          <p className="session-position">Question {questionNumber} of {settings.totalQuestions}{followUp && " · Follow-up"}{builtIn && " · Built-in"}</p>
           <h2 ref={heading} tabIndex={-1}>{evaluationPending ? "Your answers are ready for review." : currentQuestion}</h2>
           {isCoding && <div className="solution-guide">
             <p>Write a function named <code>solve</code> that returns your answer. Supply one JSON value as input. For multiple arguments, use an array or object.</p>
-            <p>Runs are local. Submitting sends your solution and explanation for feedback. Python supports a subset of the language.</p>
+            {builtIn && <p>Live questions were unavailable. This set has no follow-ups. We’ll send your answers for feedback after the last question.</p>}
+            <p>Runs are local. {!builtIn && "Submitting sends your solution and explanation for feedback. "}Python supports a subset of the language.</p>
             {followUp && <p>Your previous code is here for reference. Explain your reasoning or change the code to submit a revision.</p>}
           </div>}
         </div>

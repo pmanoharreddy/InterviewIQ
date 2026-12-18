@@ -110,48 +110,15 @@ function isResponseComplete(text, expectJSON = false, interviewType = null, prog
     }
 
     const trimmed = text.trim();
-    const lastChar = trimmed.slice(-1);
-    const lastWord = trimmed.split(/\s+/).pop();
-
-    // 1. Check proper ending
-    const validEndings = ['.', '?', '!'];
-    if (!validEndings.includes(lastChar)) {
-        console.warn("⚠️ Missing proper punctuation, last char:", lastChar);
-        return false;
-    }
-
-    // 2. Check for incomplete words (common in truncation)
-    const incompletePatterns = /\b(serv|dat|comput|algo|implement|optim|proces|rout|calculat|determ|prob|quest)$/i;
-    if (incompletePatterns.test(lastWord)) {
-        console.warn("⚠️ Detected incomplete word:", lastWord);
-        return false;
-    }
-
-    // 3. DSA-specific validation
-    if (interviewType === "DSA") {
-        const wordCount = trimmed.split(/\s+/).length;
-        
-        if (wordCount < 50) {
-            console.warn("⚠️ DSA question too short:", wordCount, "words");
-            return false;
-        }
-
-        // Should contain problem description keywords
-        const hasTaskDescription = /\b(given|find|return|calculate|determine|design|implement|write|create)\b/i.test(trimmed);
-        if (!hasTaskDescription) {
-            console.warn("⚠️ Missing task description");
-            return false;
-        }
-    }
-
-    // 4. Minimum length check for all types
+    // A complete coding task can be a single sentence. Check for an actual
+    // instruction and respect the same question size limit as /answer.
+    if (trimmed.length > 12000 || !/[.?!]["'”’)]?$/.test(trimmed)) return false;
     const wordCount = trimmed.split(/\s+/).length;
-    if (wordCount < 10) {
-        console.warn("⚠️ Response too short:", wordCount, "words");
-        return false;
+    if (interviewType === "DSA") {
+        return wordCount >= 15 &&
+            /\b(find|return|compute|output|calculate|determine|design|implement|write|create|count|check|sort|merge|identify|maximize|minimize)\b/i.test(trimmed);
     }
-
-    return true;
+    return wordCount >= 10;
 }
 
 async function generateGeminiResponse(prompt, config, interviewType, progress) {
@@ -173,21 +140,30 @@ async function generateGeminiResponse(prompt, config, interviewType, progress) {
                     ...(expectJSON && { responseMimeType: "application/json" }),
                 },
             });
-            const text = response.text?.trim() || "";
-            if (!isResponseComplete(text, expectJSON, interviewType, progress)) {
+            const finish = response.candidates?.[0]?.finishReason;
+            const raw = response.text?.trim() || "";
+            const text = expectJSON ? raw : raw.replace(/```(?:json|text)?/g, "").replace(/^#+\s*/gm, "").trim();
+            if ((finish && finish !== "STOP") || !isResponseComplete(text, expectJSON, interviewType, progress)) {
+                console.warn("Unusable Gemini response", model, interviewType, finish || "unknown", text.length, "chars");
                 lastError = new Error("Incomplete interview response");
+                lastError.code = "INCOMPLETE_GENERATION";
                 continue;
             }
             if (expectJSON) return parseGeminiJSON(text);
-            return text.replace(/```json/g, "").replace(/```/g, "").replace(/^#+\s*/gm, "").trim();
+            return text;
         } catch (error) {
             // Invalid requests, credentials and quota limits must not trigger another model call.
-            if (error.status >= 400 && error.status < 500 && error.status !== 408) throw error;
             lastError = error;
             console.warn("Gemini request failed", model, interviewType, error.status || error.name, Date.now() - started, "ms");
+            if (error.status >= 400 && error.status < 500 && error.status !== 408) break;
         }
     }
-    throw lastError;
+    if (lastError.status === 429) throw lastError;
+    // A provider rejection or unusable generation is a service failure.
+    // Keep raw provider errors out of responses.
+    const unavailable = new Error("Interview generation unavailable", { cause: lastError });
+    unavailable.status = 503;
+    throw unavailable;
 }
 
 async function generateInterviewQuestion(
@@ -258,55 +234,18 @@ Rules:
         const guide = difficultyGuide[difficulty] || difficultyGuide["Medium"];
 
         prompt = `
-You are an experienced FAANG software engineer conducting a live coding interview.
-
-Generate EXACTLY ONE complete coding interview problem.
+Generate exactly one self-contained coding problem for a live interview.
 
 Difficulty: ${difficulty} (${guide})
 Experience: ${experience}
 
-CRITICAL REQUIREMENTS:
-
-1. COMPLETENESS:
-   - Write the ENTIRE problem statement from start to finish
-   - Do NOT stop mid-sentence
-   - End with a period (.)
-   - The problem must be fully understandable on its own
-   - MUST be between 100-180 words
-
-2. STRUCTURE:
-   - Clearly describe the input/scenario
-   - Clearly explain the task
-   - Clearly state what needs to be computed or returned
-   - Include all necessary conditions for understanding
-   - Specify a single JSON input and the JSON value the solution should return.
-   - For multiple inputs, describe one object and name each key. Represent trees and graphs with arrays or objects.
-
-3. STYLE:
-   - Resemble real Google, Meta, Amazon, Microsoft, or D.E. Shaw interviews
-   - Professional and conversational tone
-   - No markdown formatting
-   - No title, header, or "Problem:" label
-   - No examples, constraints, hints, or solutions
-   - No function signatures
-
-4. FORBIDDEN:
-   - Do NOT greet the candidate
-   - Do NOT say "Here's your problem" or "Let's begin"
-   - Do NOT include partial sentences
-   - Do NOT stop abruptly
-   - Do NOT truncate the problem
-
-5. QUALITY CHECK:
-   - Re-read your response before finishing
-   - Ensure the last sentence is complete
-   - Ensure the problem is solvable with the given information
-
-
-
-Now generate ONE complete DSA problem following ALL the rules above.
-
-PROBLEM STATEMENT:
+Use 2 to 4 concise sentences in plain text.
+Describe a single JSON input first. For multiple values, name every object key and its type.
+Represent trees and graphs with arrays or objects.
+Define the task, then state exactly what JSON value to return. Specify tie-breaking and empty cases when relevant.
+Before responding, verify every required parameter is either a named input or an explicit constant.
+For instance, a variable window size needs its own input key. Use consistent names throughout.
+Give only the problem, ending with a period. Omit greetings, titles, markdown, examples, hints, solutions and function signatures.
 `;
 
     } else if (interviewType === "HR") {
@@ -401,7 +340,7 @@ async function generateFollowUpQuestion(
     const guidance = {
         Technical: "Ask about a concrete engineering decision or concept relevant to the selected role. Avoid coding puzzles.",
         HR: "Ask for a real example of teamwork, conflict, motivation or delivery. Probe for the candidate's own actions or outcome.",
-        DSA: "A new topic must be a complete coding problem with one JSON input and a clear JSON return value. Group multiple inputs into an object with named keys. Probe a missing step, complexity, optimization or edge case only if relevant.",
+        DSA: "A new topic must be a complete coding problem with one JSON input and a clear JSON return value. Give every required parameter a named input key or a fixed value. Probe a missing step, complexity, optimization or edge case only if relevant.",
         Resume: "Use only the supplied resume. Prioritize projects, decisions, challenges and results, then skills. A follow-up must stay with the current project.",
     };
     const lastTopic = questionNumber === totalQuestions;

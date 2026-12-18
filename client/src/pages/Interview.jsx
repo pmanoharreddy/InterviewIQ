@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import ResumeDraft from "../components/ResumeDraft";
-import { api, requestError } from "../config";
+import { api, requestError, serviceUnavailable } from "../config";
+import { builtInInterview } from "../coding/interviewQuestions";
 import { formats } from "../interviews";
 import "./Interview.css";
 
@@ -29,7 +30,7 @@ export default function Interview() {
     difficulty: "Medium", totalQuestions: 10, ...state?.settings,
   }));
   const [resume, setResume] = useState(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [replaceDraft, setReplaceDraft] = useState(false);
   const request = useRef(null);
@@ -37,43 +38,63 @@ export default function Interview() {
 
   function change(event) {
     const { name, value } = event.target;
-    setError("");
+    setError(null);
     if (name === "interviewType") setResume(null);
     const changes = { [name]: name === "totalQuestions" ? Number(value) : value };
     if (name === "interviewType") changes.role = "";
     setSettings(prev => ({ ...prev, ...changes }));
   }
 
+  function openSession({ question, interviewId, resumeText, builtInQuestions }) {
+    saveDraft({
+      ...settings, firstQuestion: question, interviewId, resumeText, builtInQuestions,
+      questionNumber: 1, conversation: [], answer: "",
+    });
+    navigate("/interview/session", { replace: true });
+  }
+
   async function start(event) {
     event.preventDefault();
     if (request.current || (draft && !replaceDraft)) return;
     if (resume?.size > 5 * 1024 * 1024) {
-      setError("Choose a PDF that is 5 MB or smaller.");
+      setError({ message: "Choose a PDF that is 5 MB or smaller." });
       return;
     }
     const controller = new AbortController();
     request.current = controller;
-    setError("");
+    setError(null);
     setLoading(true);
+    let failure;
     try {
-      const body = new FormData();
-      for (const [key, value] of Object.entries(settings)) body.set(key, value);
-      if (resume) body.set("resume", resume);
+      let body = settings;
+      if (resume) {
+        body = new FormData();
+        for (const [key, value] of Object.entries(settings)) body.set(key, value);
+        body.set("resume", resume);
+      }
       const { data } = await api.post("/interview/start", body, {
         signal: controller.signal, timeout: 110000,
       });
       controller.signal.throwIfAborted();
-      if (!data.question || !data.interviewId) throw new Error("Incomplete session");
-      saveDraft({
-        ...settings, firstQuestion: data.question, interviewId: data.interviewId,
-        resumeText: data.resumeText, questionNumber: 1, conversation: [], answer: "",
-      });
-      navigate("/interview/session", { replace: true });
+      if (typeof data?.question === "string" && data.question.trim() && data.interviewId) {
+        openSession(data);
+        return;
+      }
     } catch (err) {
-      if (!controller.signal.aborted) setError(requestError(err, "Could not start the interview. Try again."));
+      if (controller.signal.aborted) return;
+      failure = err;
     } finally {
       request.current = null;
       setLoading(false);
+    }
+
+    const canUseBuiltIn = settings.interviewType === "DSA" && (!failure || serviceUnavailable(failure));
+    // Preserve existing drafts and show any rate-limit retry instructions.
+    if (canUseBuiltIn && !draft && failure?.response?.status !== 429) {
+      openSession(builtInInterview(settings));
+    } else {
+      const message = "Could not start the interview. Try again.";
+      setError({ message: failure ? requestError(failure, message) : message, canUseBuiltIn });
     }
   }
 
@@ -112,7 +133,7 @@ export default function Interview() {
             <div className="resume-input">
               <label className="field-label" htmlFor="resume">Resume PDF</label>
               <input id="resume" required type="file" accept=".pdf,application/pdf" aria-describedby="resume-help"
-                onChange={event => { setError(""); setResume(event.target.files[0]); }} />
+                onChange={event => { setError(null); setResume(event.target.files[0]); }} />
               <p id="resume-help">Use a text PDF up to 5 MB and 20,000 characters. The extracted text goes to Gemini and stays in this tab with your draft. Remove contact details you don’t want to share.</p>
             </div>
           )}
@@ -142,14 +163,19 @@ export default function Interview() {
               Replace my unfinished interview when this one starts
             </label>
           )}
-          {error && <p className="error" role="alert">{error}</p>}
+          {error && <p className="error" role="alert">{error.message}</p>}
           <button className="ink-link" disabled={loading || (draft && !replaceDraft)}>
             {loading ? "Preparing your first question…" : "Start interview →"}
           </button>
           {loading && <button type="button" className="quiet stop-waiting" onClick={() => request.current?.abort()}>
             Stop waiting
           </button>}
-          {error && <Link className="quiet" to="/practice">Try a sample question</Link>}
+          {error?.canUseBuiltIn ? (
+            <button type="button" className="quiet" disabled={draft && !replaceDraft}
+              onClick={() => openSession(builtInInterview(settings))}>
+              Start with {settings.totalQuestions} built-in questions
+            </button>
+          ) : error && <Link className="quiet" to="/practice">Try a sample question</Link>}
         </aside>
       </form>
     </main>
