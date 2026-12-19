@@ -78,7 +78,7 @@ export default function Interview() {
         body.set("resume", resume);
       }
       const { data } = await api.post("/interview/start", body, {
-        signal: controller.signal, timeout: 110000,
+        signal: controller.signal,
       });
       controller.signal.throwIfAborted();
       if (typeof data?.question === "string" && data.question.trim() && data.interviewId) {

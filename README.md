@@ -24,7 +24,7 @@ Code runs in browser workers using WebAssembly. Running tests uses no Gemini req
 
 1. Sign in and choose a technical, algorithms, behavioral, or resume interview. Technical interviews support eight roles.
 2. Pick an experience level, difficulty and 3, 5, or 10 main questions. The interviewer can ask one follow-up per question.
-3. Submit each answer using the button or Ctrl/Command + Enter. Use **Pause & exit** to return to the journal. Resume from the journal, History or New interview. **Stop waiting** cancels the browser request and keeps your work available for a retry. A request already received by the server may still finish.
+3. Submit each answer using the button or Ctrl/Command + Enter. Use **Pause & exit** to return to the journal. Resume from the journal, History or New interview. **Stop waiting** cancels the browser request and keeps your work available for a retry. If the server detects a disconnect it stops waiting for the question. Report generation can still finish in the background.
 4. Open a report to review your score breakdown, strengths, suggested improvements and answer notes when available. Rewrite any answer alongside the original. Print or save a PDF to keep the revision. Revisions stay on the page and do not change the saved score.
 5. Compare recent scores in the journal, repeat a setup, or search history by question, role, experience or difficulty. Each saved report has a private link under `/history/:id`.
 
@@ -51,6 +51,14 @@ The journal groups the latest 50 reports by interview format and technical role.
 At the start of an adaptive round the server checks your five latest reports for that format and role. It sends only the selected skill from those reports to Gemini. When generating the next question, Gemini rates the last answer together with any follow-up. A strong answer moves the next question up one level, a developing answer moves it down one, and a steady answer keeps the level. Follow-ups stay on the same level. The report shows the difficulty of each question. These adjustments use the existing generation requests.
 
 Built-in Algorithms questions use a fixed level when live generation is unavailable. Their completed reports can still inform future practice.
+
+### API speed and recovery
+
+The server tries Gemini 3.5 Flash-Lite first and can switch once to Gemini 3.1 Flash-Lite for an unavailable model, a timeout or an unusable response. It uses sequential attempts with local time limits of 6.5 and 10 seconds for questions and 12 and 18 seconds for reports. These limits cover model calls only. Two recent primary failures make that server prefer the backup for 45 seconds. Questions and reports track failures separately. Rate limits and credential errors return immediately.
+
+For a new question, the client sends all previous questions, the last two answers in full and up to 300 characters of each earlier answer. The final report still uses the full transcript. The last follow-up goes straight to evaluation. If the report fails, use **Get feedback** to retry. Concurrent evaluations of the same interview for the same account share one job on a server instance. The database retains the first saved report for that account and interview ID.
+
+The client retries a failed read once on a network error or a 502, 503 or 504 response without a retry time. It leaves interview submissions and account changes under your control.
 
 ## Where the data goes
 

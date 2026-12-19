@@ -114,7 +114,8 @@ exports.startInterview = async (req, res) => {
             experience,
             difficulty,
             resumeText,
-            focus
+            focus,
+            req.generationSignal
         );
 
         return res.status(200).json({
@@ -127,6 +128,7 @@ exports.startInterview = async (req, res) => {
         });
 
     } catch (error) {
+        if (req.generationSignal?.aborted) return;
         return interviewError(res, error, "Failed to start interview.");
     }
 };
@@ -172,7 +174,7 @@ exports.submitAnswer = async (req, res) => {
             resumeText,
             totalQuestions,
             followUp,
-            { adaptive, focus }
+            { adaptive, focus, signal: req.generationSignal }
         );
 
         return res.status(200).json({
@@ -184,13 +186,66 @@ exports.submitAnswer = async (req, res) => {
         });
 
     } catch (error) {
+        if (req.generationSignal?.aborted) return;
         return interviewError(res, error, "Failed to process answer.");
     }
 };
+// Match the database's first-write-wins behavior while a scorecard is
+// still being generated. Never share a pending report between accounts.
+const pendingReports = new Map();
+
+async function scoreAndSave(user, { interviewId, conversation, interviewType, role, experience,
+    difficulty, totalQuestions, adaptive, focus }) {
+    const filter = { _id: interviewId || new Types.ObjectId(), user };
+    const scoreFields = evaluationFields.join(" ") + " topicScores adaptive focus createdAt -_id";
+    const existing = interviewId && await Interview.findOne(filter).select(scoreFields).lean();
+    if (existing) return { interviewId, result: existing };
+
+    const turns = conversation.map(({ question, answer, questionNumber, followUp, difficulty: level }) => ({
+        question,
+        answer,
+        ...(adaptive && { difficulty: level }),
+        questionNumber: Number.isInteger(questionNumber) ? questionNumber : undefined,
+        followUp: followUp === true,
+    }));
+    const evaluation = await generateInterviewEvaluation(turns, interviewType, { role, experience, difficulty, adaptive, focus });
+    const record = { interviewType, role, experience, difficulty, totalQuestions, conversation: turns };
+    if (adaptive) Object.assign(record, { adaptive: true, focus });
+    const scores = topicScoresFor(interviewType, evaluation.topicScores, turns);
+    if (scores.length) record.topicScores = scores;
+    for (const field of evaluationFields) record[field] = evaluation[field];
+    // Never attach a note to the wrong answer if the model skipped an entry.
+    if (!Array.isArray(record.answerNotes) || record.answerNotes.length !== turns.length ||
+        !record.answerNotes.every(hasText)) {
+        delete record.answerNotes;
+    }
+
+    // A repeated submission returns the first saved evaluation for this user's session.
+    let result;
+    try {
+        result = await Interview.findOneAndUpdate(filter, { $setOnInsert: record }, {
+            upsert: true, returnDocument: "after", runValidators: true, projection: scoreFields,
+        }).lean();
+    } catch (error) {
+        if (error.code !== 11000) throw error;
+        result = await Interview.findOne(filter).select(scoreFields).lean();
+    }
+    return { interviewId: filter._id, result };
+}
+
+function reportFor(user, settings) {
+    if (!settings.interviewId) return scoreAndSave(user, settings);
+    const key = user + ":" + settings.interviewId.toLowerCase();
+    if (!pendingReports.has(key)) {
+        const work = scoreAndSave(user, settings).finally(() => pendingReports.delete(key));
+        pendingReports.set(key, work);
+    }
+    return pendingReports.get(key);
+}
+
 exports.evaluateInterview = async (req, res) => {
     try {
-
-        const { interviewId, conversation, interviewType, role, experience, difficulty, totalQuestions, adaptive, focus } = req.body || {};
+        const { interviewId, conversation, totalQuestions, adaptive } = req.body || {};
         // The original ten-question client did not limit follow-ups or send a length.
         const turnLimit = totalQuestions === undefined ? 40 : 2 * totalQuestions;
         if (!validSettings(req.body || {}) || !validTurns(conversation, turnLimit) || !conversation.length ||
@@ -199,45 +254,10 @@ exports.evaluateInterview = async (req, res) => {
             return res.status(400).json({ success: false, message: "Valid interview settings and answered questions are required." });
         }
 
-        const filter = { _id: interviewId || new Types.ObjectId(), user: req.user.id };
-        const scoreFields = evaluationFields.join(" ") + " topicScores adaptive focus createdAt -_id";
-        const existing = interviewId && await Interview.findOne(filter).select(scoreFields).lean();
-        if (existing) return res.json({ success: true, interviewId, result: existing });
-
-        const turns = conversation.map(({ question, answer, questionNumber, followUp, difficulty: level }) => ({
-            question,
-            answer,
-            ...(adaptive && { difficulty: level }),
-            questionNumber: Number.isInteger(questionNumber) ? questionNumber : undefined,
-            followUp: followUp === true,
-        }));
-        const evaluation = await generateInterviewEvaluation(turns, interviewType, { role, experience, difficulty, adaptive, focus });
-        const record = { interviewType, role, experience, difficulty, totalQuestions, conversation: turns };
-        if (adaptive) Object.assign(record, { adaptive: true, focus });
-        const scores = topicScoresFor(interviewType, evaluation.topicScores, turns);
-        if (scores.length) record.topicScores = scores;
-        for (const field of evaluationFields) record[field] = evaluation[field];
-        // Never attach a note to the wrong answer if the model skipped an entry.
-        if (!Array.isArray(record.answerNotes) || record.answerNotes.length !== turns.length ||
-            !record.answerNotes.every(hasText)) {
-            delete record.answerNotes;
-        }
-
-        // A repeated submission returns the first saved evaluation for this user's session.
-        let result;
-        try {
-            result = await Interview.findOneAndUpdate(filter, { $setOnInsert: record }, {
-                upsert: true, returnDocument: "after", runValidators: true, projection: scoreFields,
-            }).lean();
-        } catch (error) {
-            if (error.code !== 11000) throw error;
-            result = await Interview.findOne(filter).select(scoreFields).lean();
-            if (!result) return res.status(409).json({ success: false, message: "This session could not be saved." });
-        }
-        return res.json({ success: true, interviewId: filter._id, result });
-
+        const { interviewId: id, result } = await reportFor(req.user.id, req.body);
+        if (!result) return res.status(409).json({ success: false, message: "This session could not be saved." });
+        return res.json({ success: true, interviewId: id, result });
     } catch (error) {
-
         return interviewError(res, error, "Failed to evaluate interview.");
     }
 };

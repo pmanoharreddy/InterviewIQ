@@ -9,6 +9,19 @@ export const api = axios.create({
   timeout: 60000,
 });
 
+// Retry a transient read failure once. Interview submissions and account
+// changes must never be replayed automatically.
+api.interceptors.response.use(undefined, async error => {
+  const { config, response } = error;
+  const transient = response ? [502, 503, 504].includes(response.status) : error.code === "ERR_NETWORK";
+  if (!transient || config?.method !== "get" || config.retriedRead || config.signal?.aborted ||
+      response?.headers?.["retry-after"] || globalThis.navigator?.onLine === false) throw error;
+
+  await new Promise(resolve => setTimeout(resolve, 300 + Math.random() * 200));
+  // Axios checks the original AbortSignal before dispatching the retry.
+  return api.request({ ...config, retriedRead: true });
+});
+
 const timeouts = ["ECONNABORTED", "ETIMEDOUT"];
 
 export function serviceUnavailable(error) {

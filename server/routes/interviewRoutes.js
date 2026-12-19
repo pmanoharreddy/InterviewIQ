@@ -17,9 +17,21 @@ const {
 
 const authMiddleware = require("../middleware/authMiddleware");
 
+// Question requests have no side effects. Stop work when the browser leaves.
+// A report may already be saving, so let it finish for a later retry.
+function cancelOnDisconnect(req, res, next) {
+    const controller = new AbortController();
+    req.generationSignal = controller.signal;
+    res.once("close", () => {
+        if (!res.writableEnded) controller.abort();
+    });
+    next();
+}
+
 router.post(
     "/start",
     authMiddleware,
+    cancelOnDisconnect,
     (req, res, next) => {
         upload.single("resume")(req, res, error => {
             if (!error) return next();
@@ -36,6 +48,7 @@ router.post(
 router.post(
     "/answer",
     authMiddleware,
+    cancelOnDisconnect,
     submitAnswer
 );
 router.get("/test", (req, res) => {

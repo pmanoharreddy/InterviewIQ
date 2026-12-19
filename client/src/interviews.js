@@ -21,3 +21,12 @@ export function settingsFor(interview) {
   return { interviewType, role, experience, difficulty, totalQuestions,
     ...(interview.adaptive === true && { adaptive: true }) };
 }
+
+// Match the history the interviewer actually uses for the next question.
+// Keep the complete transcript in the draft for the final scorecard.
+export function questionHistory(turns) {
+  return turns.map(({ question, answer }, index) => ({
+    question,
+    answer: index < turns.length - 2 ? answer.trimStart().slice(0, 300) : answer,
+  }));
+}

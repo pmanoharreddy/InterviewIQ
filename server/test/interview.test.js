@@ -313,7 +313,7 @@ test("questions use the fast model first and switch once on timeout", async t =>
     assert.equal(followUp.body.nextQuestion, next.question);
     const pair = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
     assert.deepEqual(models, [...pair, ...pair]);
-    assert.deepEqual(deadlines, ["10", "12", "10", "12"]);
+    assert.deepEqual(deadlines, ["10", "10", "10", "10"]);
 });
 
 test("a prolonged outage stops after one backup request", async t => {
@@ -369,7 +369,7 @@ test("scoring recovers from a temporary failure and uses complete answers on bot
     const res = response();
     await evaluateInterview({ user, body: { ...settings, totalQuestions: 3, conversation } }, res);
     assert.equal(res.code, 200);
-    assert.deepEqual(models, ["gemini-flash-latest", "gemini-3.5-flash-lite"]);
+    assert.deepEqual(models, ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]);
     for (const prompt of prompts) assert.match(JSON.stringify(prompt), /full detail/);
     assert.deepEqual([...res.body.result.answerNotes], notes);
     assert.equal(write.mock.callCount(), 1);

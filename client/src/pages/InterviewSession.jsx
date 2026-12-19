@@ -4,7 +4,7 @@ import { FiBookOpen, FiChevronDown, FiMic, FiPause, FiRadio, FiSquare, FiVolume2
 import InterviewMode from "../components/InterviewMode";
 import { useInterviewVoice } from "../useInterviewVoice";
 import { api, requestError } from "../config";
-import { settingsFor, titleFor } from "../interviews";
+import { questionHistory, settingsFor, titleFor } from "../interviews";
 import { activeCode, interviewAnswer, interviewProblem } from "../coding/solution";
 import { nextBuiltInQuestion } from "../coding/interviewQuestions";
 import { canKeepDraft } from "../draftStorage";
@@ -125,7 +125,7 @@ export default function InterviewSession() {
     setStatus("Preparing feedback on your answers…");
     const { data } = await api.post("/interview/evaluate", {
       ...settings, interviewId, conversation: turns, focus,
-    }, { signal, timeout: 110000 });
+    }, { signal });
     signal.throwIfAborted();
     if (!data.result) throw new Error("Missing feedback");
     const reportId = data.interviewId || interviewId;
@@ -150,12 +150,16 @@ export default function InterviewSession() {
       let data;
       if (builtIn) {
         data = nextBuiltInQuestion(builtIn, questionNumber);
+      } else if (followUp && questionNumber === settings.totalQuestions) {
+        // There can be no further question. Send the full transcript directly.
+        data = { type: "END_INTERVIEW" };
       } else {
         setStatus("Reviewing your answer…");
         const response = await api.post("/interview/answer", {
-          ...settings, difficulty: currentDifficulty, focus, currentQuestion, answer: submission, questionNumber, followUp, conversation,
+          ...settings, difficulty: currentDifficulty, focus, currentQuestion, answer: submission, questionNumber, followUp,
+          conversation: questionHistory(conversation),
           resumeText: session.resumeText,
-        }, { signal: controller.signal, timeout: 110000 });
+        }, { signal: controller.signal });
         controller.signal.throwIfAborted();
         data = response.data;
       }
