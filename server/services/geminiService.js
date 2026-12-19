@@ -1,4 +1,5 @@
 const { GoogleGenAI } = require("@google/genai");
+const { sampleSchema, sampleInstructions, decodeSamples } = require("./codingSamples");
 
 const ai = new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY,
@@ -80,35 +81,8 @@ function parseGeminiJSON(text) {
 }
 
 // Validate response completeness
-function isResponseComplete(text, expectJSON = false, interviewType = null, progress) {
-    if (!text || text.trim().length === 0) {
-        console.warn("⚠️ Empty response detected");
-        return false;
-    }
-
-    if (expectJSON) {
-        try {
-            const parsed = parseGeminiJSON(text);
-            if (!parsed || typeof parsed !== "object") return false;
-            const hasText = value => typeof value === "string" && value.trim().length > 0;
-            if (interviewType === "FOLLOW_UP") {
-                const { questionNumber, totalQuestions, followUp } = progress;
-                if (parsed.type === "END_INTERVIEW") return questionNumber === totalQuestions;
-                const validType = (parsed.type === "FOLLOW_UP" && !followUp) ||
-                    (parsed.type === "NEXT_QUESTION" && questionNumber < totalQuestions);
-                return validType && hasText(parsed.question);
-            }
-            const scores = ["overallScore", "technicalScore", "problemSolvingScore",
-                "communicationScore", "confidenceScore"];
-            const validList = list => Array.isArray(list) && list.length === 3 && list.every(hasText);
-            return scores.every(key => Number.isInteger(parsed[key]) && parsed[key] >= 0 && parsed[key] <= 100) &&
-                validList(parsed.strengths) && validList(parsed.improvements) && hasText(parsed.feedback);
-        } catch {
-            console.warn("⚠️ Invalid JSON response");
-            return false;
-        }
-    }
-
+function completeQuestion(text, interviewType) {
+    if (typeof text !== "string") return false;
     const trimmed = text.trim();
     // A complete coding task can be a single sentence. Check for an actual
     // instruction and respect the same question size limit as /answer.
@@ -121,9 +95,45 @@ function isResponseComplete(text, expectJSON = false, interviewType = null, prog
     return wordCount >= 10;
 }
 
+function readResponse(text, interviewType, progress) {
+    const hasText = value => typeof value === "string" && value.trim().length > 0;
+    if (!["DSA", "EVALUATION", "FOLLOW_UP"].includes(interviewType)) {
+        return completeQuestion(text, interviewType) ? text : null;
+    }
+    try {
+        const parsed = parseGeminiJSON(text);
+        if (!parsed || typeof parsed !== "object") return null;
+        if (interviewType === "EVALUATION") {
+            const scores = ["overallScore", "technicalScore", "problemSolvingScore",
+                "communicationScore", "confidenceScore"];
+            const validList = list => Array.isArray(list) && list.length === 3 && list.every(hasText);
+            return scores.every(key => Number.isInteger(parsed[key]) && parsed[key] >= 0 && parsed[key] <= 100) &&
+                validList(parsed.strengths) && validList(parsed.improvements) && hasText(parsed.feedback) ? parsed : null;
+        }
+        if (interviewType === "FOLLOW_UP") {
+            const { questionNumber, totalQuestions, followUp, coding } = progress;
+            if (parsed.type === "END_INTERVIEW") {
+                return questionNumber === totalQuestions ? { type: "END_INTERVIEW", question: null } : null;
+            }
+            if (!hasText(parsed.question) || parsed.question.length > 12000) return null;
+            const turn = { type: parsed.type, question: parsed.question.trim() };
+            if (parsed.type === "FOLLOW_UP") return followUp ? null : turn;
+            if (parsed.type !== "NEXT_QUESTION" || questionNumber >= totalQuestions) return null;
+            if (!coding) return turn;
+            if (!completeQuestion(turn.question, "DSA")) return null;
+            return { ...turn, samples: decodeSamples(parsed.samples) };
+        }
+        if (!completeQuestion(parsed.question, "DSA")) return null;
+        return { question: parsed.question.trim(), samples: decodeSamples(parsed.samples) };
+    } catch {
+        // Malformed samples and incomplete responses use the same bounded retry.
+        return null;
+    }
+}
+
 async function generateGeminiResponse(prompt, config, interviewType, progress) {
     const evaluation = interviewType === "EVALUATION";
-    const expectJSON = evaluation || interviewType === "FOLLOW_UP";
+    const expectJSON = evaluation || interviewType === "FOLLOW_UP" || interviewType === "DSA";
     const attempts = evaluation ? evaluationAttempts : questionAttempts;
     let lastError;
 
@@ -143,14 +153,14 @@ async function generateGeminiResponse(prompt, config, interviewType, progress) {
             const finish = response.candidates?.[0]?.finishReason;
             const raw = response.text?.trim() || "";
             const text = expectJSON ? raw : raw.replace(/```(?:json|text)?/g, "").replace(/^#+\s*/gm, "").trim();
-            if ((finish && finish !== "STOP") || !isResponseComplete(text, expectJSON, interviewType, progress)) {
+            const result = (!finish || finish === "STOP") && readResponse(text, interviewType, progress);
+            if (!result) {
                 console.warn("Unusable Gemini response", model, interviewType, finish || "unknown", text.length, "chars");
                 lastError = new Error("Incomplete interview response");
                 lastError.code = "INCOMPLETE_GENERATION";
                 continue;
             }
-            if (expectJSON) return parseGeminiJSON(text);
-            return text;
+            return result;
         } catch (error) {
             // Invalid requests, credentials and quota limits must not trigger another model call.
             lastError = error;
@@ -222,7 +232,11 @@ Rules:
 `;
 
     } else if (interviewType === "DSA") {
-        config = CONFIG.DSA;
+        config = { ...CONFIG.DSA, responseJsonSchema: {
+            type: "object",
+            properties: { question: { type: "string" }, samples: { ...sampleSchema, minItems: 2 } },
+            required: ["question", "samples"],
+        } };
 
         // Difficulty descriptions for better calibration
         const difficultyGuide = {
@@ -245,7 +259,9 @@ Represent trees and graphs with arrays or objects.
 Define the task, then state exactly what JSON value to return. Specify tie-breaking and empty cases when relevant.
 Before responding, verify every required parameter is either a named input or an explicit constant.
 For instance, a variable window size needs its own input key. Use consistent names throughout.
-Give only the problem, ending with a period. Omit greetings, titles, markdown, examples, hints, solutions and function signatures.
+Put the problem in question, ending with a period. Omit greetings, titles, markdown, examples, hints, solutions and function signatures from the question text.
+${sampleInstructions}
+Return a JSON object containing question and samples.
 `;
 
     } else if (interviewType === "HR") {
@@ -344,6 +360,7 @@ async function generateFollowUpQuestion(
         Resume: "Use only the supplied resume. Prioritize projects, decisions, challenges and results, then skills. A follow-up must stay with the current project.",
     };
     const lastTopic = questionNumber === totalQuestions;
+    const coding = interviewType === "DSA";
     const actions = [lastTopic ? "END_INTERVIEW" : "NEXT_QUESTION"];
     if (!followUp) actions.push("FOLLOW_UP");
     const responseJsonSchema = {
@@ -351,8 +368,9 @@ async function generateFollowUpQuestion(
         properties: {
             type: { type: "string", enum: actions },
             question: { type: lastTopic ? ["string", "null"] : "string" },
+            ...(coding && { samples: sampleSchema }),
         },
-        required: ["type", "question"],
+        required: coding ? ["type", "question", "samples"] : ["type", "question"],
     };
     const nextStep = lastTopic ? "END_INTERVIEW" : "NEXT_QUESTION on a new topic";
     const clarification = followUp
@@ -376,12 +394,13 @@ ${guidance[interviewType]}
 Return ${nextStep}. ${clarification}
 Ask one clear conversational question. Avoid repeating covered concepts.
 Do not provide a solution, hint, feedback, score or markdown.
-Return JSON only with "type" and "question". Use null for the question only when ending the interview.
+Return JSON only with "type", "question"${coding ? ' and "samples"' : ''}. Use null for the question only when ending the interview.
+${coding ? sampleInstructions + '\nFor NEXT_QUESTION include a complete coding problem of at least 15 words ending in punctuation. For FOLLOW_UP or END_INTERVIEW return an empty samples array.' : ''}
 Interview data:
 ${JSON.stringify(context)}
 `;
     return generateGeminiResponse(prompt, { ...CONFIG.FOLLOW_UP, responseJsonSchema }, "FOLLOW_UP", {
-        questionNumber, totalQuestions, followUp,
+        questionNumber, totalQuestions, followUp, coding,
     });
 }
 

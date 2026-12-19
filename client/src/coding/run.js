@@ -45,7 +45,16 @@ export function resultFor(test, { value, logs }) {
   return { ...test, output, logs, passed };
 }
 
-export async function runCases(language, code, cases, signal, onReady) {
+export async function runCases(language, code, cases, signal, onReady, hints) {
+  if (language === "java") {
+    const { runJava } = await import("./java.js");
+    const values = await runJava(code, cases.map(test => test.input), signal, onReady, hints);
+    return values.map((raw, i) => {
+      if (!raw.error) return resultFor(cases[i], raw);
+      if (cases.length === 1) throw new Error(raw.error);
+      return { ...cases[i], passed: false, error: raw.error.slice(0, 600), logs: raw.logs };
+    });
+  }
   const runner = language === "python"
     ? await (await import("./python.js")).pythonRunner(signal)
     : javascriptRunner(signal);

@@ -10,11 +10,15 @@ Open `/practice` to try eight sample questions without an account or a running b
 
 ## Coding practice
 
-Open `/coding` without signing in. Choose one of six problems and write a synchronous `solve` function in JavaScript or Python. Select **Run tests** or press Ctrl/Command + Enter in the editor. There are 31 cases across the six problems. Choose a case to compare the returned value with the expected value and read any console output.
+Open `/coding` without signing in. Choose one of six problems and write a synchronous `solve` function in Java, JavaScript or Python. Select **Run tests** or press Ctrl/Command + Enter in the editor. There are 31 cases across the six problems. Choose a case to compare the returned value with the expected value and read any console output.
 
 Use **Custom input** to pass one JSON value to `solve`. For example, enter `[7, 4, 2, 4, 7]` and set the expected value to `4` for the first problem. The input is required. Type `null` to pass `null` (Python `None`). Leave the expected value blank to see the output without grading. Press Escape followed by Tab to move focus out of the editor.
 
-Code runs in browser workers using WebAssembly. QuickJS runs JavaScript and Monty supports a subset of Python without arbitrary package installs. The first Python run loads about 28 MB of runtime files before compression. Each case has a fresh interpreter context, a one-second execution budget and a 16 MB interpreter memory limit. Running code uses no Gemini requests. Practice drafts for each language and problem stay in this tab's session storage across refreshes.
+Code runs in browser workers using WebAssembly. Running tests uses no Gemini requests. Practice drafts for each language and problem stay in this tab's session storage across refreshes.
+
+- QuickJS runs JavaScript and Monty supports a subset of Python without arbitrary package installs. The first Python run loads about 28 MB of runtime files before compression. Each JavaScript or Python case has a fresh interpreter context, a one-second execution budget and a 16 MB interpreter memory limit.
+- Java uses the [LiveCodes Java compiler](https://github.com/live-codes/java) and TeaVM. The first run downloads about 8 MB before compression. Use a browser with WebAssembly GC. TeaVM supports a subset of the Java standard library. Each run compiles the cases together in a fresh worker with a 15-second compile and execution timeout after loading. Avoid static mutable state because it persists between cases in one run.
+- Keep the Java `Solution` class and its `solve` method. The editor infers parameter types from the examples. For instance, integer arrays become `int[]` and objects become `Map<String, Object>`. Use the suggested casts in the starter code to access named inputs. Return a value from `solve` and use `System.out.println` for debugging.
 
 ## Mock interviews
 
@@ -24,7 +28,9 @@ Code runs in browser workers using WebAssembly. QuickJS runs JavaScript and Mont
 4. Open a report to review your score breakdown, strengths, suggested improvements and answer notes when available. Rewrite any answer alongside the original. Print or save a PDF to keep the revision. Revisions stay on the page and do not change the saved score.
 5. Compare recent scores in the journal, repeat a setup, or search history by question, role, experience or difficulty. Each saved report has a private link under `/history/:id`.
 
-The **Algorithms** interview labels questions as **Gemini** or **Built-in**. Select **JSON guide** for input formats. On built-in questions, **Use example** fills both empty test fields with an editable example for that question.
+The **Algorithms** interview labels questions as **Gemini** or **Built-in**. Each new Gemini coding problem includes two sample tests in the same generation request. Click **Run tests** to compare both expected outputs, or select **Custom input** to try your own case. Samples stay with the original question through a follow-up and refresh on the next main question. The server checks JSON format, size and input structure. Generated examples can contain mistakes and do not determine your interview score.
+
+Select **JSON guide** for input formats. On built-in questions, **Use example** fills both empty test fields with an editable example for that question. Older drafts without samples still support custom input.
 
 In the editor, Ctrl/Command + Enter runs the code. In the explanation field, it submits the answer. Submitting sends the selected solution and explanation for review. Custom test inputs and logs stay in the browser. Follow-ups let you reopen the original question and keep the previous code for reference. Only changed code is sent again. Each new main question starts with fresh code.
 

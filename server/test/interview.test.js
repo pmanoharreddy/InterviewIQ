@@ -30,28 +30,82 @@ function modelResponse(value) {
 
 const algorithms = { ...settings, interviewType: "DSA", role: "", totalQuestions: "3" };
 const shortProblem = "Given an array of integers, return the length of its longest contiguous subarray with sum zero. Return zero if none exists.";
+const samples = [
+    { inputJson: "[2,-2,1]", expectedJson: "2" },
+    { inputJson: "[]", expectedJson: "0" },
+];
+const problem = { question: shortProblem, samples };
+const decoded = [{ input: [2, -2, 1], expected: 2 }, { input: [], expected: 0 }];
 const questionResponse = (text, finishReason = "STOP") =>
     Response.json({ candidates: [{ finishReason, content: { parts: [{ text }] } }] });
 
 test("three-question Algorithms starts on a complete compact problem without a second request", async t => {
-    const ai = t.mock.method(globalThis, "fetch", () => questionResponse("```text\n" + shortProblem + "\n```"));
+    const ai = t.mock.method(globalThis, "fetch", () => questionResponse("```json\n" + JSON.stringify(problem) + "\n```"));
     const res = response();
     await startInterview({ body: algorithms }, res);
     assert.equal(res.code, 200);
     assert.equal(res.body.totalQuestions, 3);
+    assert.deepEqual(res.body.samples, decoded);
+    const config = JSON.parse(ai.mock.calls[0].arguments[1].body).generationConfig;
+    assert.equal(config.responseMimeType, "application/json");
+    assert.deepEqual(config.responseJsonSchema.required, ["question", "samples"]);
     assert.equal(res.body.question, shortProblem);
     assert.ok(Types.ObjectId.isValid(res.body.interviewId));
     assert.equal(ai.mock.callCount(), 1);
 });
 
 test("Algorithms retries truncated output even when it ends with punctuation", async t => {
-    const replies = [questionResponse(shortProblem, "MAX_TOKENS"), questionResponse(shortProblem)];
+    const replies = [questionResponse(JSON.stringify(problem), "MAX_TOKENS"), modelResponse(problem)];
     t.mock.method(globalThis, "fetch", () => replies.shift());
     const res = response();
     await startInterview({ body: algorithms }, res);
     assert.equal(res.code, 200);
     assert.equal(res.body.question, shortProblem);
     assert.equal(replies.length, 0);
+});
+
+test("new coding topics have fresh examples, follow-ups and the end have none", async t => {
+    const replies = [
+        { ...problem, type: "FOLLOW_UP", question: "How much memory would your implementation use?" },
+        { ...problem, type: "NEXT_QUESTION" },
+        { type: "END_INTERVIEW", question: null, samples: [] },
+    ];
+    const ai = t.mock.method(globalThis, "fetch", () => modelResponse(replies.shift()));
+    const body = { ...algorithms, totalQuestions: 3, currentQuestion: shortProblem, answer: "Use prefix sums." };
+    for (const [questionNumber, followUp, type] of [[1, false, "FOLLOW_UP"], [1, true, "NEXT_QUESTION"], [3, false, "END_INTERVIEW"]]) {
+        const res = response();
+        await submitAnswer({ body: { ...body, questionNumber, followUp } }, res);
+        assert.equal(res.code, 200);
+        assert.equal(res.body.type, type);
+        assert.deepEqual(res.body.samples, type === "NEXT_QUESTION" ? decoded : undefined);
+    }
+    assert.equal(ai.mock.callCount(), 3);
+});
+
+test("bad or duplicate samples trigger a bounded retry and never reach the editor", async t => {
+    const replies = [
+        { ...problem, samples: [samples[0], { inputJson: "[]", expectedJson: "None" }] },
+        { ...problem, samples: [samples[0], samples[0]] },
+    ];
+    const ai = t.mock.method(globalThis, "fetch", () => modelResponse(replies.shift()));
+    const res = response();
+    await startInterview({ body: algorithms }, res);
+    assert.equal(res.code, 503);
+    assert.equal(ai.mock.callCount(), 2);
+    assert.equal(res.body.samples, undefined);
+});
+
+test("sample JSON preserves keys, strings, booleans, arrays and explicit null", () => {
+    const { decodeSamples } = require("../services/codingSamples");
+    const first = { inputJson: '{"s":"()"}', expectedJson: "true" };
+    const second = { inputJson: '{"s":""}', expectedJson: "null" };
+    assert.deepEqual(decodeSamples([first, second]), [
+        { input: { s: "()" }, expected: true }, { input: { s: "" }, expected: null },
+    ]);
+    assert.throws(() => decodeSamples([first, { ...second, inputJson: '{"text":"("}' }]));
+    for (const invalid of ["1e999", "[0,".repeat(20) + "0" + "]".repeat(20), " ".repeat(4096) + "0"]) {
+        assert.throws(() => decodeSamples([first, { ...second, expectedJson: invalid }]));
+    }
 });
 
 test("unusable Algorithms questions return a recoverable service error", async t => {

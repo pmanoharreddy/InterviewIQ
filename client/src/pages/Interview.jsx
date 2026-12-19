@@ -15,7 +15,7 @@ const difficultyLevels = ["Easy", "Medium", "Hard"];
 const descriptions = {
   Technical: "Explain design choices, debug problems and discuss trade-offs in your role.",
   HR: "Use real stories to show how you work with people and make decisions.",
-  DSA: "Run JavaScript or Python in the editor, test your own inputs and explain your approach.",
+  DSA: "Run Java, JavaScript or Python in the editor. Try sample tests, add your own inputs and explain your approach.",
   Resume: "Answer questions about your projects, decisions and contributions.",
 };
 
@@ -45,9 +45,9 @@ export default function Interview() {
     setSettings(prev => ({ ...prev, ...changes }));
   }
 
-  function openSession({ question, interviewId, resumeText, builtInQuestions }) {
+  function openSession({ question, interviewId, resumeText, builtInQuestions, samples }) {
     saveDraft({
-      ...settings, firstQuestion: question, interviewId, resumeText, builtInQuestions,
+      ...settings, firstQuestion: question, interviewId, resumeText, builtInQuestions, samples,
       questionNumber: 1, conversation: [], answer: "",
     });
     navigate("/interview/session", { replace: true });

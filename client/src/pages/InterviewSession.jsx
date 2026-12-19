@@ -3,8 +3,8 @@ import { Link, Navigate, useLocation, useOutletContext } from "react-router-dom"
 import { FiBookOpen, FiChevronDown, FiPause, FiRadio } from "react-icons/fi";
 import { api, requestError } from "../config";
 import { settingsFor, titleFor } from "../interviews";
-import { activeCode, interviewAnswer } from "../coding/solution";
-import { exampleForQuestion, nextBuiltInQuestion } from "../coding/interviewQuestions";
+import { activeCode, interviewAnswer, interviewProblem } from "../coding/solution";
+import { nextBuiltInQuestion } from "../coding/interviewQuestions";
 import { canKeepDraft } from "../draftStorage";
 import "./InterviewSession.css";
 
@@ -72,6 +72,7 @@ export default function InterviewSession() {
   const isCoding = settings.interviewType === "DSA" && !evaluationPending;
   const builtIn = isCoding && session.builtInQuestions;
   const coding = session.coding || {};
+  const problem = isCoding ? interviewProblem(session) : undefined;
   const submission = interviewAnswer(session);
   const tooLong = submission.length > 12000;
   const canSubmit = evaluationPending || (submission.trim().length > 0 && !tooLong);
@@ -118,7 +119,7 @@ export default function InterviewSession() {
       const turns = [...conversation, { question: currentQuestion, answer: submission, questionNumber, followUp }];
       if (data.type === "END_INTERVIEW") {
         saveDraft({ ...session, conversation: turns, answer: "", evaluationPending: true,
-          coding: undefined, previousCode: undefined });
+          coding: undefined, previousCode: undefined, samples: undefined });
         await evaluate(turns, controller.signal);
         return;
       }
@@ -130,7 +131,8 @@ export default function InterviewSession() {
         questionNumber: data.type === "NEXT_QUESTION" ? questionNumber + 1 : questionNumber,
         followUp: data.type === "FOLLOW_UP",
         coding: isCoding && data.type === "FOLLOW_UP" ? coding : coding.language ? { language: coding.language } : undefined,
-        previousCode: isCoding && data.type === "FOLLOW_UP" ? activeCode(coding) : undefined,
+        samples: data.type === "FOLLOW_UP" ? session.samples : data.samples,
+        previousCode: isCoding && data.type === "FOLLOW_UP" ? activeCode(coding, problem) : undefined,
       });
       heading.current?.focus();
       window.scrollTo(0, 0);
@@ -174,7 +176,7 @@ export default function InterviewSession() {
         </div>
         {isCoding && <Suspense fallback={<p className="editor-opening" role="status">Opening the editor…</p>}>
           <CodeWorkspace key={`${conversation.length}-${externalRevision}`} draft={coding} disabled={busy}
-            example={builtIn ? exampleForQuestion(currentQuestion) : undefined}
+            problem={problem}
             onChange={next => saveDraft({ ...session, coding: next })} />
         </Suspense>}
         {!evaluationPending && (

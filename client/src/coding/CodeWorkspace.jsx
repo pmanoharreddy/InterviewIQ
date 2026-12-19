@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { FiCheckCircle, FiHelpCircle, FiPlay, FiRotateCcw, FiSquare, FiXCircle } from "react-icons/fi";
 import CodeEditor from "./CodeEditor";
-import { activeCode, customCase, languages, starter } from "./solution";
+import { activeCode, customCase, languages, problemInputs, starter } from "./solution";
+import javaNotices from "@live-codes/java-wasm/THIRD-PARTY-NOTICES.md?url";
+import javaLicense from "@live-codes/java-wasm/LICENSE?url";
 import { runCases } from "./run";
 import "./CodeWorkspace.css";
 
@@ -46,8 +48,10 @@ function TestField({ name, label, value, placeholder, onChange, onRun, disabled,
   );
 }
 
-export default function CodeWorkspace({ problem, example, draft, onChange, disabled = false }) {
-  const [custom, setCustom] = useState(!problem);
+export default function CodeWorkspace({ problem, draft, onChange, disabled = false }) {
+  const tests = problem?.cases;
+  const example = problem?.builtInExample ?? (problem?.generated ? tests[0] : undefined);
+  const [custom, setCustom] = useState(!tests);
   const [selected, setSelected] = useState(0);
   const [results, setResults] = useState(null);
   const [error, setError] = useState("");
@@ -90,7 +94,7 @@ export default function CodeWorkspace({ problem, example, draft, onChange, disab
   async function run() {
     if (locked || request.current || overLimit || !code.trim()) return;
     clearResults();
-    let cases = problem?.cases;
+    let cases = tests;
     if (custom) {
       try {
         cases = [customCase(draft)];
@@ -102,9 +106,10 @@ export default function CodeWorkspace({ problem, example, draft, onChange, disab
     }
     const controller = new AbortController();
     request.current = controller;
-    setRunStatus(language === "python" ? "Loading Python…" : "Running…");
+    setRunStatus(language === "javascript" ? "Running…" : "Loading " + languages[language] + "…");
     try {
-      const data = await runCases(language, code, cases, controller.signal, () => setRunStatus("Running…"));
+      const data = await runCases(language, code, cases, controller.signal,
+        () => setRunStatus(language === "java" ? "Compiling and running…" : "Running…"), problemInputs(problem));
       if (controller.signal.aborted) return;
       setResults(data);
       setSelected(Math.max(0, data.findIndex(test => test.passed === false)));
@@ -152,14 +157,16 @@ export default function CodeWorkspace({ problem, example, draft, onChange, disab
       <CodeEditor key={resetTick} code={code} language={language} onChange={value => update({ [language]: value })}
         disabled={locked} onRun={run} />
       <div className="editor-foot">
-        <span>{language === "python" ? "Python subset · Monty" : "JavaScript · QuickJS"}</span>
+        <span>{language === "java" ? "Java · TeaVM" : language === "python" ? "Python subset · Monty" : "JavaScript · QuickJS"}</span>
         {overLimit ? <span role="alert">Over 12,000 characters</span> : <span className="run-shortcut">Ctrl / ⌘ + Enter to run</span>}
       </div>
       <div className="code-tests">
         <div className="test-nav">
-          {problem && <button type="button" disabled={locked} aria-pressed={!custom}
-            onClick={() => { if (custom) { clearResults(); setSelected(0); setCustom(false); } }}>Test cases</button>}
-          {problem ? <button type="button" disabled={locked} aria-pressed={custom}
+          {tests && <button type="button" disabled={locked} aria-pressed={!custom}
+            onClick={() => { if (custom) { clearResults(); setSelected(0); setCustom(false); } }}>
+            {problem.generated ? "Sample tests" : "Test cases"}
+          </button>}
+          {tests ? <button type="button" disabled={locked} aria-pressed={custom}
             onClick={() => { if (!custom) { clearResults(); setSelected(0); setCustom(true); } }}>Custom input</button>
             : <strong>Test your code</strong>}
           {custom && (
@@ -203,11 +210,24 @@ export default function CodeWorkspace({ problem, example, draft, onChange, disab
             {result && <pre className="run-output">Returned  {result.output}</pre>}
           </>
         ) : (
-          <Cases tests={problem.cases} results={results} selected={selected} onSelect={setSelected} />
+          <>
+            <Cases tests={tests} results={results} selected={selected} onSelect={setSelected} />
+            {problem.generated && <p className="sample-note">{problem.followUp
+              ? "These samples test the original question. Use custom input for a new requirement."
+              : "Gemini generated these examples. Passing them doesn’t guarantee a correct solution."}</p>}
+          </>
         )}
         {error && <pre role="alert" className="run-error">{error}</pre>}
         {result?.error && <pre role="alert" className="run-error">Case {selected + 1} · {result.error}</pre>}
         {result?.logs && <div className="run-logs">Console<pre>{result.logs}</pre></div>}
+        {language === "java" && (
+          <details className="java-help">
+            <summary>Java input and runtime</summary>
+            <p>Keep the <code>Solution</code> class and return your answer from <code>solve</code>. Use <code>System.out.println</code> for debugging.</p>
+            <p>Integer lists become <code>int[]</code>, text becomes <code>String</code> and objects become <code>Map&lt;String, Object&gt;</code>. Match the starter’s input type.</p>
+            <p>Java downloads on first run. TeaVM supports a subset of the Java standard library and requires WebAssembly GC. <a href={javaLicense} download>License</a> · <a href={javaNotices} download>Notices</a></p>
+          </details>
+        )}
       </div>
     </section>
   );

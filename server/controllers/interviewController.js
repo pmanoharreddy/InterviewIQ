@@ -95,7 +95,7 @@ exports.startInterview = async (req, res) => {
             }
         }
 
-        const question = await generateInterviewQuestion(
+        const generated = await generateInterviewQuestion(
             interviewType,
             role,
             experience,
@@ -107,7 +107,7 @@ exports.startInterview = async (req, res) => {
             success: true,
             interviewId: new Types.ObjectId(),
             totalQuestions: settings.totalQuestions,
-            question,
+            ...(interviewType === "DSA" ? generated : { question: generated }),
             resumeText,
         });
 
@@ -160,7 +160,8 @@ exports.submitAnswer = async (req, res) => {
         return res.status(200).json({
             success: true,
             type: result.type,
-            nextQuestion: result.question
+            nextQuestion: result.question,
+            ...(result.samples && { samples: result.samples }),
         });
 
     } catch (error) {

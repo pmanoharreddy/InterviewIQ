@@ -1,8 +1,24 @@
-export const languages = { javascript: "JavaScript", python: "Python" };
+import { javaStarter } from "./javaInput.js";
+import { exampleForQuestion } from "./interviewQuestions.js";
+
+export const languages = { javascript: "JavaScript", python: "Python", java: "Java" };
+
+export function interviewProblem(session) {
+  if (session.builtInQuestions) {
+    return { builtInExample: exampleForQuestion(session.currentQuestion || session.firstQuestion) };
+  }
+  if (session.samples?.length) return { cases: session.samples, generated: true, followUp: session.followUp };
+}
+
+export function problemInputs(problem) {
+  if (problem?.builtInExample) return [problem.builtInExample.input];
+  return problem?.cases?.map(test => test.input) ?? [];
+}
 
 export function starter(language, problem) {
   const param = problem?.parameter || "data";
   const note = problem?.instruction || "Write your solution here.";
+  if (language === "java") return javaStarter(param, note, problemInputs(problem));
   return language === "python"
     ? "def solve(" + param + "):\n    # " + note + "\n    return None\n"
     : "function solve(" + param + ") {\n  // " + note + "\n  return null;\n}\n";
@@ -18,8 +34,9 @@ export function interviewAnswer(session) {
   const { answer = "", coding = {}, previousCode } = session;
   if (session.interviewType !== "DSA") return answer;
   const language = coding.language || "javascript";
-  const code = activeCode(coding);
-  if (!code.trim() || code === starter(language) || code === previousCode) return answer;
+  const problem = interviewProblem(session);
+  const code = activeCode(coding, problem);
+  if (!code.trim() || code === starter(language, problem) || code === previousCode) return answer;
   const solution = languages[language] + " solution\n" + code.trimEnd();
   return answer.trim() ? solution + "\n\nExplanation\n" + answer : solution;
 }

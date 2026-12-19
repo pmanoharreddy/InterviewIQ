@@ -38,12 +38,20 @@
 .json-guide dt { min-width: 52px; color: var(--muted); }
 .json-guide dd { margin: 0; overflow-wrap: anywhere; font: 13px/1.65 var(--mono); }
 .case-choices { gap: 7px; }
+.sample-note, .java-help { margin-top: 14px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.java-help { border-top: 1px solid var(--line); padding-top: 12px; overflow-wrap: anywhere; }
+.java-help summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.java-help p { margin: 8px 0 0; }
 .case-choices button { border: 1px solid var(--line); border-radius: 3px; padding: 7px 10px; background: transparent; color: var(--muted); font-size: 13px; }
 .case-choices button[data-status="Passed"] { color: #335931; background: #ebefdf; }
 .case-choices button[data-status="Failed"] { color: #8c351e; background: #fbeae0; }
 .case-choices button[aria-pressed=true], .case-choices button:hover { border-color: currentColor; box-shadow: inset 0 -1px currentColor; color: var(--ink); }
 .case-data, .custom-case { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr)); gap: 15px; margin: 18px 0 0; }
-.case-data div:first-child { grid-column: span 1; }
+.case-data div { min-width: 0; }
+@media (min-width: 901px) {
+  .coding-session .case-data { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .coding-session .case-data:has(div:nth-child(3)) { grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); }
+}
 .case-data dt, .custom-case label, .run-logs { font: 500 13px var(--sans); color: var(--muted); }
 .case-data dd, .run-output, .run-error, .run-logs pre { font: 14px/1.6 var(--mono); margin: 6px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; max-height: 165px; overflow: auto; }
 .custom-case input { margin-top: 7px; background: var(--paper); border-radius: 3px; border: 1px solid #b0b3a4; width: 100%; padding: 11px; font: 14px var(--mono); color: var(--ink); }
@@ -80,7 +88,7 @@
   .solution-editor .cm-editor .cm-content { padding-block: 12px; }
   .solution-editor .cm-editor .cm-gutters { padding-left: 4px; }
   .coding-session .code-tests { padding: 0 13px 15px; }
-  .test-actions { gap: 12px; margin-left: auto; }
+  .test-actions { gap: 12px; margin-left: auto; flex-wrap: wrap; }
   .test-actions button { min-height: 42px; }
   .test-nav:has(.test-actions) span:not(:empty) { flex-basis: 100%; }
 }

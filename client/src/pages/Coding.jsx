@@ -52,7 +52,7 @@ function PracticeProblem({ problem, index, onPick }) {
         <details>
           <summary>How to run your code</summary>
           <p>Return your answer from <code>solve</code>. Run all tests or enter one JSON value as custom input. Use <code>print</code> or <code>console.log</code> to inspect your work.</p>
-          <p>Runs stay in your browser. Python uses Monty, which supports a subset of Python and downloads on first use. Press Escape, then Tab to leave the editor.</p>
+          <p>Runs stay in your browser. Java uses TeaVM and Python uses Monty. Both download on first use and support a subset of their standard libraries. Press Escape, then Tab to leave the editor.</p>
         </details>
         <div className="problem-steps">
           <button className="quiet" disabled={index === 0} onClick={() => onPick(index - 1)}>← Previous</button>

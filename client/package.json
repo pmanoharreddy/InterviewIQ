@@ -13,6 +13,7 @@
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-java": "6.0.3",
     "@codemirror/lang-javascript": "^6.2.5",
     "@codemirror/lang-python": "^6.2.1",
     "@codemirror/language": "^6.13.1",
@@ -20,6 +21,7 @@
     "@codemirror/view": "^6.44.3",
     "@jitl/quickjs-singlefile-mjs-release-sync": "^0.32.0",
     "@lezer/highlight": "^1.2.5",
+    "@live-codes/java-wasm": "0.1.0",
     "@pydantic/monty": "^1.7.0",
     "axios": "^1.18.1",
     "quickjs-emscripten-core": "^0.32.0",

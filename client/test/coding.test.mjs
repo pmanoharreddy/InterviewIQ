@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { problems } from "../src/coding/problems.js";
-import { customCase, interviewAnswer, starter } from "../src/coding/solution.js";
+import { activeCode, customCase, interviewAnswer, interviewProblem, starter } from "../src/coding/solution.js";
+import { javaType } from "../src/coding/javaInput.js";
 import { runJavaScript } from "../src/coding/javascript.js";
 import { pythonRunner } from "../src/coding/python.js";
 import { resultFor, runCases } from "../src/coding/run.js";
@@ -148,4 +149,51 @@ test("submitting includes the chosen solution once, omits test input and preserv
   assert.equal(interviewAnswer(session), "Python solution\n" + session.coding.python + "\n\nExplanation\nLinear time.");
   assert.equal(interviewAnswer({ ...session, previousCode: session.coding.python }), session.answer);
   assert.equal(interviewAnswer({ ...session, interviewType: "HR" }), session.answer);
+});
+
+test("Java starters use the input type across all cases, including empty arrays", () => {
+  const types = ["int[]", "String", "String", "int[][]", "int[]", "int[]"];
+  for (const [i, problem] of problems.entries()) {
+    const code = starter("java", problem);
+    assert.ok(code.includes("solve(" + types[i] + " " + problem.parameter + ")"));
+    assert.match(code, /class Solution/);
+  }
+  assert.equal(javaType([[], ["a", "b"]]), "String[]");
+  assert.equal(javaType([[[]], [[2, 4]]]), "int[][]");
+  assert.equal(javaType([[2, 0.25]]), "double[]");
+  assert.equal(javaType([[2, 2147483648]]), "long[]");
+  assert.equal(javaType([[true, false]]), "boolean[]");
+  assert.equal(javaType([[2, null, 3]]), "Object[]");
+  assert.equal(javaType([]), "Object");
+});
+
+test("Java interview code follows the sample signature and never submits test inputs or unchanged drafts", () => {
+  const samples = [{ input: { numbers: [200, 300], target: 500 }, expected: [0, 1] },
+    { input: { numbers: [2, 3, 4], target: 7 }, expected: [1, 2] }];
+  const session = { interviewType: "DSA", samples, coding: { language: "java", input: "private" } };
+  const task = interviewProblem(session);
+  assert.deepEqual(task.cases, samples);
+  const initial = activeCode(session.coding, task);
+  assert.match(initial, /solve\(Map<String, Object> data\)/);
+  assert.ok(initial.includes('int[] numbers = (int[]) data.get("numbers");'));
+  assert.ok(initial.includes('int target = (int) data.get("target");'));
+  session.coding.java = initial;
+  assert.equal(interviewAnswer(session), "");
+  session.coding.java = initial.replace("return null;", "return new int[]{0, 1};");
+  const answer = interviewAnswer(session);
+  assert.match(answer, /^Java solution/);
+  assert.doesNotMatch(answer, /private|200|500/);
+  const followUp = JSON.parse(JSON.stringify({ ...session, previousCode: session.coding.java, followUp: true }));
+  assert.deepEqual(interviewProblem(followUp).cases, samples);
+  assert.equal(interviewAnswer(followUp), "");
+  assert.equal(interviewAnswer({ ...followUp, answer: "Linear time." }), "Linear time.");
+});
+
+test("older drafts and built-in examples stay usable in Java without live samples", () => {
+  const draft = { interviewType: "DSA", firstQuestion: problems[0].prompt, coding: { language: "java" } };
+  assert.equal(interviewProblem(draft), undefined);
+  assert.match(activeCode(draft.coding), /solve\(Object data\)/);
+  const builtIn = { ...draft, builtInQuestions: [draft.firstQuestion] };
+  assert.match(activeCode(draft.coding, interviewProblem(builtIn)), /solve\(int\[\] data\)/);
+  assert.equal(interviewAnswer(builtIn), "");
 });

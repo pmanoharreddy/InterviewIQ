@@ -5,8 +5,12 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirro
 import { autocompletion, closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { bracketMatching, indentOnInput, indentUnit, HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { javascript } from "@codemirror/lang-javascript";
-import { python } from "@codemirror/lang-python";
 import { tags } from "@lezer/highlight";
+
+const syntax = {
+  python: () => import("@codemirror/lang-python").then(module => module.python()),
+  java: () => import("@codemirror/lang-java").then(module => module.java()),
+};
 
 const colors = HighlightStyle.define([
   { tag: [tags.keyword, tags.modifier], color: "#ffb38e" },
@@ -39,12 +43,13 @@ export default function CodeEditor({ code, language, disabled, onChange, onRun }
 
   useLayoutEffect(() => {
     const readOnly = new Compartment();
+    const grammar = new Compartment();
     const view = new EditorView({
       parent: host.current,
       doc: current.current.code,
       extensions: [
-        language === "python" ? python() : javascript(),
-        indentUnit.of(language === "python" ? "    " : "  "),
+        grammar.of(language === "javascript" ? javascript() : []),
+        indentUnit.of(language === "javascript" ? "  " : "    "),
         palette, syntaxHighlighting(colors), lineNumbers(), highlightActiveLine(), highlightActiveLineGutter(),
         history(), closeBrackets(), bracketMatching(), indentOnInput(), autocompletion(),
         EditorView.lineWrapping, readOnly.of(EditorState.readOnly.of(false)),
@@ -59,7 +64,15 @@ export default function CodeEditor({ code, language, disabled, onChange, onRun }
       ],
     });
     editor.current = { view, readOnly };
-    return () => view.destroy();
+    if (Object.hasOwn(syntax, language)) {
+      syntax[language]().then(extension => {
+        if (editor.current?.view === view) view.dispatch({ effects: grammar.reconfigure(extension) });
+      }).catch(() => console.warn("Syntax highlighting unavailable for " + language));
+    }
+    return () => {
+      editor.current = null;
+      view.destroy();
+    };
   }, [language]);
 
   useLayoutEffect(() => {
