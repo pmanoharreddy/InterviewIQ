@@ -50,3 +50,7 @@ textarea { resize: vertical; min-height: 140px; padding: 16px; }
   .workspace-nav { gap: 12px; }
   .workspace-nav .wordmark { font-size: 21px; gap: 7px; }
 }
+@media (max-width: 480px) {
+  .workspace-nav { flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding-top: 15px; }
+  .workspace-nav .wordmark { width: 100%; }
+}

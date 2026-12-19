@@ -14,6 +14,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import PublicRoute from "./components/PublicRoute";
 
 const Coding = lazy(() => import("./pages/Coding"));
+const Assessments = lazy(() => import("./pages/Assessments"));
 
 // Keep written answers in memory while switching between the two practice pages.
 function PracticeLayout() {
@@ -43,6 +44,7 @@ export default function App() {
         </Route>
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/assessments/:id?" element={<Suspense fallback={<p className="page-message" role="status">Opening assessments…</p>}><Assessments /></Suspense>} />
           <Route path="/interview" element={<Interview />} />
           <Route path="/interview/session" element={<InterviewSession />} />
           <Route path="/interview-result" element={<InterviewResult />} />

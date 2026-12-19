@@ -25,7 +25,7 @@ app.use(
     })
 );
 
-app.use("/api/interview", express.json({ limit: "1mb" }));
+app.use(["/api/interview", "/api/assessments"], express.json({ limit: "1mb" }));
 app.use(express.json());
 
 app.use((error, req, res, next) => {
@@ -46,6 +46,7 @@ app.use(cookieParser());
 // Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/interview", interviewRoutes);
+app.use("/api/assessments", require("./routes/assessmentRoutes"));
 
 // Health Check Route
 app.get("/", (req, res) => {

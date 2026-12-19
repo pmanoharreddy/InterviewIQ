@@ -50,7 +50,14 @@ export async function runCases(language, code, cases, signal, onReady, hints) {
     const { runJava } = await import("./java.js");
     const values = await runJava(code, cases.map(test => test.input), signal, onReady, hints);
     return values.map((raw, i) => {
-      if (!raw.error) return resultFor(cases[i], raw);
+      if (!raw.error) {
+        try {
+          return resultFor(cases[i], raw);
+        } catch (error) {
+          if (cases.length === 1) throw error;
+          return { ...cases[i], passed: false, error: error.message, logs: raw.logs };
+        }
+      }
       if (cases.length === 1) throw new Error(raw.error);
       return { ...cases[i], passed: false, error: raw.error.slice(0, 600), logs: raw.logs };
     });

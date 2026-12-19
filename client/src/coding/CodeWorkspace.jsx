@@ -164,7 +164,7 @@ export default function CodeWorkspace({ problem, draft, onChange, disabled = fal
         <div className="test-nav">
           {tests && <button type="button" disabled={locked} aria-pressed={!custom}
             onClick={() => { if (custom) { clearResults(); setSelected(0); setCustom(false); } }}>
-            {problem.generated ? "Sample tests" : "Test cases"}
+            {problem.generated || problem.hiddenCount ? "Sample tests" : "Test cases"}
           </button>}
           {tests ? <button type="button" disabled={locked} aria-pressed={custom}
             onClick={() => { if (!custom) { clearResults(); setSelected(0); setCustom(true); } }}>Custom input</button>

@@ -20,6 +20,16 @@ Code runs in browser workers using WebAssembly. Running tests uses no Gemini req
 - Java uses the [LiveCodes Java compiler](https://github.com/live-codes/java) and TeaVM. The first run downloads about 8 MB before compression. Use a browser with WebAssembly GC. TeaVM supports a subset of the Java standard library. Each run compiles the cases together in a fresh worker with a 15-second compile and execution timeout after loading. Avoid static mutable state because it persists between cases in one run.
 - Keep the Java `Solution` class and its `solve` method. The editor infers parameter types from the examples. For instance, integer arrays become `int[]` and objects become `Map<String, Object>`. Use the suggested casts in the starter code to access named inputs. Return a value from `solve` and use `System.out.println` for debugging.
 
+## Timed assessments
+
+Sign in and open **Assessments** (`/assessments`). Choose General or one of seven unofficial company presets. A 30, 60 or 90 minute round contains 2, 3 or 4 problems respectively. The fixed sets draw from ten original problems. Each problem has two sample tests and four hidden tests. Run samples and custom inputs as often as needed, switch problems and flag answers to revisit. **Review & submit** shows which answers are still blank.
+
+The server sets a continuous deadline and accepts only one active assessment per account. Refreshing or leaving the page keeps the same deadline. When time expires, the last saved answers become final. An expired attempt is marked submitted on the next request, even if the browser was closed. Open **Assessments** again to finish grading or review recent reports.
+
+Only the selected language per problem is graded. Each test earns equal credit. The score is the rounded percentage of all tests passed, with unanswered questions earning zero. The report includes separate sample and hidden counts, submitted code and a suggested approach.
+
+This is self-assessed practice. After answers lock, browser workers receive hidden inputs and return outputs for comparison against the server's answer key. The browser can inspect these inputs or change reported outputs, so scores are unsuitable for proctored exams. Assessment grading uses no Gemini requests and runs no submitted code on the API server.
+
 ## Mock interviews
 
 1. Sign in and choose a technical, algorithms, behavioral, or resume interview. Technical interviews support nine roles.
@@ -70,6 +80,7 @@ The client retries a failed read once on a network error or a 502, 503 or 504 re
 
 ## Where the data goes
 
+- Timed assessments save code in each language, the selected language, review flags, timing and results in MongoDB under the signed-in account. Custom test inputs and console logs stay in the browser.
 - The active interview uses the current tab's session storage by default. For technical, algorithms and behavioral interviews, you can select **Keep this draft after closing the tab** to store one unfinished interview per account in this browser's local storage. This includes answers, code and custom test inputs. Use this option on a private device. You can uncheck it to return to tab-only storage. Resume interviews always stay in the current tab.
 - Completing, discarding or replacing an interview clears its draft. Signing out clears the account's saved browser draft and the active tab draft. Drafts don't sync across devices. If storage is unavailable, keep the page open.
 - Resume interviews accept a text-based PDF up to 5 MB and 20,000 extracted characters. The server parses the file in memory. Extracted text and interview responses are sent to Gemini for question generation and evaluation.

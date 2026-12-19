@@ -1,7 +1,7 @@
 const channelName = "interviewiq:account";
 
 export function afterSignIn(from) {
-  return typeof from === "string" && /^\/(dashboard|history|interview)(\/|\?|$)/.test(from)
+  return typeof from === "string" && /^\/(dashboard|history|interview|assessments)(\/|\?|$)/.test(from)
     ? from : "/dashboard";
 }
 

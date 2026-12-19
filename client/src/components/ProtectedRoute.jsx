@@ -15,7 +15,7 @@ function SessionCheck({ pathname, error }) {
     "/interview/session": "Interview session",
     "/history": "Interview history",
     "/dashboard": "Practice journal",
-  }[pathname] || "Interview notes";
+  }[pathname] || (pathname.startsWith("/assessments") ? "Online assessment" : "Interview notes");
   return (
     <main className="wrap session-check">
       <div className="spread-heading"><h1>{title}</h1></div>
@@ -108,6 +108,7 @@ export default function ProtectedRoute() {
         <nav className="workspace-nav wrap" aria-label="Practice navigation">
           <Link className="wordmark" to="/dashboard">InterviewIQ</Link>
           <NavLink to="/dashboard">Journal</NavLink>
+          <NavLink to="/assessments">Assessments</NavLink>
           <NavLink to="/history">History</NavLink>
         </nav>
       </header>

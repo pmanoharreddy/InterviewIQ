@@ -59,6 +59,11 @@ function readOutput(stdout, count, marker) {
   });
 }
 
+function solutionFailure(error) {
+  error.solutionFailure = true;
+  return error;
+}
+
 export function runJava(code, inputs, signal, onReady, hints = []) {
   signal.throwIfAborted();
   const marker = "IQ" + crypto.randomUUID().replaceAll("-", "");
@@ -82,20 +87,20 @@ export function runJava(code, inputs, signal, onReady, hints = []) {
       if (data.type === "initialized") {
         onReady?.();
         clearTimeout(timer);
-        timer = setTimeout(() => finish(new Error("Java time limit reached. Check for an infinite loop.")), 15000);
+        timer = setTimeout(() => finish(solutionFailure(new Error("Java time limit reached. Check for an infinite loop."))), 15000);
         worker.postMessage({ cmd: "run", source, mainClass: "Main" });
       } else if (data.type === "init-error") {
         finish(new Error("Could not load Java. Check your connection and use a browser with WebAssembly GC."));
       } else if (data.type === "result") {
         if (!data.ok) {
           const message = data.stderr || data.error || "Could not compile Java. Check your Solution class.";
-          finish(new Error(message.replaceAll("Main.java", "Solution.java").slice(0, 600)));
+          finish(solutionFailure(new Error(message.replaceAll("Main.java", "Solution.java").slice(0, 600))));
           return;
         }
         try {
           finish(null, readOutput(data.stdout, inputs.length, marker));
         } catch (error) {
-          finish(error);
+          finish(solutionFailure(error));
         }
       }
     };
