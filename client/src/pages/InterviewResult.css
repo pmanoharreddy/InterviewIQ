@@ -3,6 +3,14 @@
 .report h2 { font: 400 clamp(25px, 2.6vw, 33px)/1.15 var(--serif); letter-spacing: -.04em; margin-bottom: 15px; }
 .report header { align-items: center; }
 .report header p { margin-top: 10px; }
+.level-history { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; padding: 15px 0; border-bottom: 1px solid var(--line); }
+.level-history span { font: 13px/1.6 var(--mono); color: var(--accent-dark); }
+.topic-review { padding-bottom: 28px; }
+.topic-review ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 0 38px; list-style: none; padding: 0; }
+.topic-review li { display: flex; gap: 12px; align-items: baseline; border-top: 1px solid var(--line); padding: 10px 0; }
+.topic-review .quiet { font-size: 14px; min-height: 30px; }
+.topic-review strong { margin-left: auto; font: 500 14px var(--mono); white-space: nowrap; }
+.topic-review p { font-size: 14px; color: var(--muted); margin-top: 8px; }
 .report p, .report li { line-height: 1.65; }
 .overall { font-size: 15px; color: var(--muted); }
 .overall span { display: block; font: 13px var(--mono); }
@@ -18,7 +26,7 @@
 .report-notes li { margin-bottom: 8px; }
 .report-notes li::marker { color: var(--accent); }
 .transcript { margin-block: 38px; }
-.transcript details { border-bottom: 1px solid var(--line); }
+.transcript details { border-bottom: 1px solid var(--line); scroll-margin-top: 18px; }
 .transcript summary { padding: 19px 0; cursor: pointer; font: 500 21px/1.35 var(--serif); white-space: pre-wrap; }
 .transcript summary span { display: inline-block; margin-right: 14px; color: var(--accent); font: 600 14px var(--mono); }
 .answer-copy { padding: 0 0 24px 26px; }

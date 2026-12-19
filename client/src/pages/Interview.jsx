@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import ResumeDraft from "../components/ResumeDraft";
+import InterviewMode from "../components/InterviewMode";
 import { api, requestError, serviceUnavailable } from "../config";
 import { builtInInterview } from "../coding/interviewQuestions";
 import { formats } from "../interviews";
@@ -29,25 +30,29 @@ export default function Interview() {
     role: "", experience: "Fresher",
     difficulty: "Medium", totalQuestions: 10, ...state?.settings,
   }));
+  const [answerMode, setAnswerMode] = useState("text");
   const [resume, setResume] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [replaceDraft, setReplaceDraft] = useState(false);
+  const suggestedFocus = state?.settings?.interviewType === settings.interviewType &&
+    state.settings.role === settings.role ? state.focusPreview : null;
   const request = useRef(null);
   useEffect(() => () => request.current?.abort(), [externalRevision]);
 
   function change(event) {
-    const { name, value } = event.target;
+    const { name, value, checked } = event.target;
     setError(null);
     if (name === "interviewType") setResume(null);
-    const changes = { [name]: name === "totalQuestions" ? Number(value) : value };
+    const changes = { [name]: name === "totalQuestions" ? Number(value) : name === "adaptive" ? checked : value };
     if (name === "interviewType") changes.role = "";
     setSettings(prev => ({ ...prev, ...changes }));
   }
 
-  function openSession({ question, interviewId, resumeText, builtInQuestions, samples }) {
+  function openSession({ question, interviewId, resumeText, builtInQuestions, samples, adaptive, focus }) {
     saveDraft({
-      ...settings, firstQuestion: question, interviewId, resumeText, builtInQuestions, samples,
+      ...settings, answerMode, firstQuestion: question, interviewId, resumeText, builtInQuestions, samples,
+      adaptive: adaptive === true && !builtInQuestions, focus,
       questionNumber: 1, conversation: [], answer: "",
     });
     navigate("/interview/session", { replace: true });
@@ -139,11 +144,26 @@ export default function Interview() {
           )}
           <div className="setup-pair">
             {select("experience", "Experience", experienceLevels)}
-            {select("difficulty", "Difficulty", difficultyLevels)}
+            {select("difficulty", settings.adaptive ? "Starting difficulty" : "Difficulty", difficultyLevels)}
+          </div>
+          <div className="adaptive-option">
+            <label>
+              <input type="checkbox" name="adaptive" checked={Boolean(settings.adaptive)}
+                aria-describedby="adaptive-hint" onChange={change} />
+              Adaptive learning
+            </label>
+            <p id="adaptive-hint">
+              {settings.adaptive && suggestedFocus
+                ? <>Your suggested focus is <strong>{suggestedFocus}</strong>. </>
+                : "Use your recent scores to choose a focus. "}
+              Each new question can get easier or harder based on your last answer.
+              {settings.adaptive && settings.interviewType === "DSA" && " Built-in questions stay at your starting level."}
+            </p>
           </div>
         </fieldset>
         <aside className="setup-length">
-          <fieldset disabled={loading}>
+          <InterviewMode mode={answerMode} onChange={setAnswerMode} disabled={loading} />
+          <fieldset disabled={loading} className="length-options">
             <legend>Session length</legend>
             {[3, 5, 10].map(count => (
               <label key={count}>
@@ -165,7 +185,7 @@ export default function Interview() {
           )}
           {error && <p className="error" role="alert">{error.message}</p>}
           <button className="ink-link" disabled={loading || (draft && !replaceDraft)}>
-            {loading ? "Preparing your first question…" : "Start interview →"}
+            {loading ? "Preparing your first question…" : settings.adaptive ? "Start adaptive interview →" : "Start interview →"}
           </button>
           {loading && <button type="button" className="quiet stop-waiting" onClick={() => request.current?.abort()}>
             Stop waiting

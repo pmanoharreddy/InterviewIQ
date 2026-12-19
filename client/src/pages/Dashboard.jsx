@@ -4,6 +4,7 @@ import { api } from "../config";
 import { dateFor, settingsFor, titleFor } from "../interviews";
 import InterviewList from "../components/InterviewList";
 import ResumeDraft from "../components/ResumeDraft";
+import LearningPlan from "../components/LearningPlan";
 import "./Dashboard.css";
 
 function Progress({ recent }) {
@@ -70,6 +71,7 @@ export default function Dashboard() {
             <div><dt>Personal best</dt><dd>{stats.highestScore}</dd></div>
             <div><dt>Latest score</dt><dd>{stats.latestScore}</dd></div>
           </dl>
+          <LearningPlan profiles={dashboard.learning} />
           <div className="journal-insight">
             <section>
               <h2>For your next interview</h2>
@@ -93,7 +95,10 @@ export default function Dashboard() {
           <h2>{draft ? "Finish your first interview" : "Start with three questions"}</h2>
           <p>{draft ? "Resume the interview above to get your first score and feedback."
             : "Completed interviews appear here with your scores, answers and feedback."}</p>
-          {!draft && <Link to="/interview" state={{ settings: { totalQuestions: 3 } }} className="quiet">Set up a short interview →</Link>}
+          {!draft && <>
+            <Link to="/interview" state={{ settings: { totalQuestions: 3 } }} className="quiet">Set up a short interview →</Link>
+            <p>Choose adaptive learning to let the questions adjust to your answers. Your first report will show which skills to practice next.</p>
+          </>}
         </div>
       ))}
       <div className="account-row">

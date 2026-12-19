@@ -10,8 +10,12 @@
 .format-hint, .resume-input p, .setup-length p { color: var(--muted); font-size: 15px; line-height: 1.55; }
 .format-hint { margin: 15px 0 30px; }
 .setup-pair { margin-top: 24px; }
+.adaptive-option { margin-top: 24px; padding-block: 19px; border-top: 1px solid var(--line); }
+.adaptive-option label { font-weight: 600; }
+.adaptive-option p { margin: 7px 0 0 30px; color: var(--muted); font-size: 15px; line-height: 1.55; max-width: 60ch; }
+.adaptive-option strong { color: var(--accent-dark); }
 .setup-length { padding: clamp(24px, 3vw, 40px); background: var(--sheet); border: 1px solid var(--line); border-top: 4px solid var(--accent); }
-.setup-length fieldset label { padding: 13px 0; border-top: 1px solid var(--line); }
+.length-options label { padding: 13px 0; border-top: 1px solid var(--line); }
 .setup-length > p, .replace-draft { margin: 18px 0; }
 .setup-length p.error { color: #972f19; }
 .setup-length .ink-link { width: 100%; }

@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useOutletContext } from "react-router-dom";
-import { FiBookOpen, FiChevronDown, FiPause, FiRadio } from "react-icons/fi";
+import { FiBookOpen, FiChevronDown, FiMic, FiPause, FiRadio, FiSquare, FiVolume2 } from "react-icons/fi";
+import InterviewMode from "../components/InterviewMode";
+import { useInterviewVoice } from "../useInterviewVoice";
 import { api, requestError } from "../config";
 import { settingsFor, titleFor } from "../interviews";
 import { activeCode, interviewAnswer, interviewProblem } from "../coding/solution";
@@ -28,7 +30,7 @@ function submissionHint(includesCode, answer, followUp) {
       ? "Your code and explanation will be submitted together."
       : "Your code is ready to submit. The explanation is optional.";
   }
-  if (answer.trim()) return "Only your written answer will be submitted.";
+  if (answer.trim()) return "Only the text in your answer will be submitted.";
   return followUp
     ? "Answer in words or revise your previous code."
     : "Write code or an explanation to enable Submit.";
@@ -46,8 +48,34 @@ function CodingPrompt({ question, previous, builtIn }) {
       ) : (
         <p className="solve-note">Return a value from <code>solve(data)</code>. Tests run locally.</p>
       )}
-      {builtIn && <p className="built-in-note">Live questions were unavailable. This set skips follow-ups and requests feedback at the end.</p>}
+      {builtIn && <p className="built-in-note">Live questions were unavailable. This set uses a fixed level, skips follow-ups and requests feedback at the end.</p>}
     </>
+  );
+}
+
+function Dictation({ voice, answer, busy }) {
+  const { phase, notice, recording } = voice;
+  const status = {
+    starting: "Allow microphone access if your browser asks.",
+    listening: "Listening… Stop to edit your answer.",
+    stopping: "Finishing your transcript…",
+  };
+  if (!voice.dictation) return (
+    <p className="voice-hint" role="status">{notice && notice + " "}Speech input is unavailable here. Type your answer or use your keyboard’s microphone.</p>
+  );
+  return (
+    <div className="dictation">
+      <button type="button" className="mic-control" aria-controls="interview-answer" aria-describedby="voice-status"
+        disabled={busy || phase === "stopping" || (!recording && answer.length >= 12000)}
+        onClick={() => recording ? voice.stop() : voice.listen(answer)}>
+        {recording
+          ? <><FiSquare aria-hidden="true" /> Stop speaking</>
+          : <><FiMic aria-hidden="true" /> {answer.trim() ? "Continue speaking" : "Start speaking"}</>}
+      </button>
+      <p className="voice-hint" role="status" id="voice-status">
+        {status[phase] || notice || "Your browser may process speech online. You can edit the transcript before submitting."}
+      </p>
+    </div>
   );
 }
 
@@ -55,11 +83,17 @@ export default function InterviewSession() {
   const { state } = useLocation();
   const { draft, saveDraft, storage, externalRevision, setLatestReport } = useOutletContext();
   const session = draft || state;
+  const voice = useInterviewVoice(session, saveDraft, externalRevision);
   const [reportPath, setReportPath] = useState("");
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const request = useRef(null);
   const heading = useRef(null);
+  const answerField = useRef(null);
+  useEffect(() => {
+    const field = answerField.current;
+    if (voice.recording && field) field.scrollTop = field.scrollHeight;
+  }, [voice.recording, session?.answer]);
   useEffect(() => () => request.current?.abort(), [externalRevision]);
 
   if (reportPath) return <Navigate to={reportPath} replace />;
@@ -68,6 +102,9 @@ export default function InterviewSession() {
   const { currentQuestion = session.firstQuestion, answer = "", questionNumber = 1,
     conversation = [], followUp = false, evaluationPending = false, interviewId } = session;
   const settings = settingsFor(session);
+  const currentDifficulty = session.currentDifficulty || settings.difficulty;
+  const previousDifficulty = conversation.at(-1)?.difficulty;
+  const focus = settings.adaptive ? session.focus : undefined;
   const busy = Boolean(status);
   const isCoding = settings.interviewType === "DSA" && !evaluationPending;
   const builtIn = isCoding && session.builtInQuestions;
@@ -75,13 +112,19 @@ export default function InterviewSession() {
   const problem = isCoding ? interviewProblem(session) : undefined;
   const submission = interviewAnswer(session);
   const tooLong = submission.length > 12000;
-  const canSubmit = evaluationPending || (submission.trim().length > 0 && !tooLong);
+  const canSubmit = evaluationPending || (!voice.recording && submission.trim().length > 0 && !tooLong);
   const includesCode = isCoding && submission !== answer;
+
+  function changeMode(answerMode) {
+    voice.cancel();
+    saveDraft({ ...session, answerMode });
+    if (answerMode === "voice") voice.read(currentQuestion);
+  }
 
   async function evaluate(turns, signal) {
     setStatus("Preparing feedback on your answers…");
     const { data } = await api.post("/interview/evaluate", {
-      ...settings, interviewId, conversation: turns,
+      ...settings, interviewId, conversation: turns, focus,
     }, { signal, timeout: 110000 });
     signal.throwIfAborted();
     if (!data.result) throw new Error("Missing feedback");
@@ -95,6 +138,7 @@ export default function InterviewSession() {
   async function submit(event) {
     event.preventDefault();
     if (request.current || !canSubmit) return;
+    voice.cancel();
     const controller = new AbortController();
     request.current = controller;
     setError("");
@@ -109,14 +153,15 @@ export default function InterviewSession() {
       } else {
         setStatus("Reviewing your answer…");
         const response = await api.post("/interview/answer", {
-          ...settings, currentQuestion, answer: submission, questionNumber, followUp, conversation,
+          ...settings, difficulty: currentDifficulty, focus, currentQuestion, answer: submission, questionNumber, followUp, conversation,
           resumeText: session.resumeText,
         }, { signal: controller.signal, timeout: 110000 });
         controller.signal.throwIfAborted();
         data = response.data;
       }
 
-      const turns = [...conversation, { question: currentQuestion, answer: submission, questionNumber, followUp }];
+      const turns = [...conversation, { question: currentQuestion, answer: submission, questionNumber, followUp,
+        ...(settings.adaptive && { difficulty: currentDifficulty }) }];
       if (data.type === "END_INTERVIEW") {
         saveDraft({ ...session, conversation: turns, answer: "", evaluationPending: true,
           coding: undefined, previousCode: undefined, samples: undefined });
@@ -130,12 +175,15 @@ export default function InterviewSession() {
         ...session, conversation: turns, answer: "", currentQuestion: data.nextQuestion,
         questionNumber: data.type === "NEXT_QUESTION" ? questionNumber + 1 : questionNumber,
         followUp: data.type === "FOLLOW_UP",
+        currentDifficulty: settings.adaptive && data.type === "NEXT_QUESTION"
+          ? data.nextDifficulty || currentDifficulty : currentDifficulty,
         coding: isCoding && data.type === "FOLLOW_UP" ? coding : coding.language ? { language: coding.language } : undefined,
         samples: data.type === "FOLLOW_UP" ? session.samples : data.samples,
         previousCode: isCoding && data.type === "FOLLOW_UP" ? activeCode(coding, problem) : undefined,
       });
       heading.current?.focus();
       window.scrollTo(0, 0);
+      if (voice.active) voice.read(data.nextQuestion);
     } catch (err) {
       if (!controller.signal.aborted) {
         setError(requestError(err, "Could not finish that step. Your answers are here. Try again."));
@@ -149,13 +197,17 @@ export default function InterviewSession() {
   return (
     <main className={isCoding ? "session-paper coding-session wrap" : "session-paper"}>
       <div className="session-head">
-        <div>
+        <div className="session-title">
           <h1>{titleFor(session)}</h1>
-          <p>{settings.difficulty} · {settings.experience}</p>
+          <p>{currentDifficulty} · {settings.experience}{settings.adaptive && " · Adaptive"}</p>
         </div>
-        <Link className="quiet pause-session" to="/dashboard">
-          {isCoding && <FiPause aria-hidden="true" />} Pause &amp; exit
-        </Link>
+        <div className="session-actions">
+          {!evaluationPending && <InterviewMode compact disabled={busy}
+            mode={voice.active ? "voice" : "text"} onChange={changeMode} />}
+          <Link className="quiet pause-session" to="/dashboard">
+            {isCoding && <FiPause aria-hidden="true" />} Pause &amp; exit
+          </Link>
+        </div>
       </div>
       <div className="progress-rule" aria-hidden="true">
         {Array.from({ length: settings.totalQuestions }, (_, index) => (
@@ -166,10 +218,25 @@ export default function InterviewSession() {
         <div className="session-prompt" aria-live="polite" tabIndex={-1} ref={heading}>
           <div className="question-meta">
             <p className="session-position">Question {questionNumber} of {settings.totalQuestions}{followUp && " · Follow-up"}</p>
+            {voice.active && voice.playback && (
+              <button type="button" className="read-question" disabled={busy || voice.recording}
+                onClick={() => voice.phase === "reading" ? voice.cancel() : voice.read(currentQuestion)}>
+                {voice.phase === "reading"
+                  ? <><FiSquare aria-hidden="true" /> Stop reading</>
+                  : <><FiVolume2 aria-hidden="true" /> Read aloud</>}
+              </button>
+            )}
             {isCoding && <span className="question-source">
               {builtIn ? <><FiBookOpen aria-hidden="true" /> Built-in</> : <><FiRadio aria-hidden="true" /> Gemini</>}
             </span>}
           </div>
+          {settings.adaptive && !evaluationPending && (
+            <p className="adaptive-progress">
+              {focus ? <>Focus on <strong>{focus}</strong></> : "Adapting to your answers"}
+              {previousDifficulty && previousDifficulty !== currentDifficulty &&
+                <> · Level changed from {previousDifficulty} to {currentDifficulty}</>}
+            </p>
+          )}
           {isCoding
             ? <CodingPrompt question={currentQuestion} previous={followUp && conversation.at(-1)?.question} builtIn={builtIn} />
             : <h2>{evaluationPending ? "Your answers are ready for review." : currentQuestion}</h2>}
@@ -181,14 +248,17 @@ export default function InterviewSession() {
         </Suspense>}
         {!evaluationPending && (
           <div className="session-writing">
+            {voice.active && <Dictation voice={voice} answer={answer} busy={busy} />}
             <div className="answer-caption">
               <label htmlFor="interview-answer">{isCoding ? (followUp ? "Answer the follow-up" : "Explain your approach") : "Your answer"}</label>
               <span>{isCoding ? "Total " + submission.length.toLocaleString() + " / 12,000" : (answer.trim() ? answer.trim().split(/\s+/).length : 0) + " words"}</span>
             </div>
-            <textarea id="interview-answer" form="session-response" rows={isCoding ? 4 : 8} maxLength={12000}
+            <textarea id="interview-answer" ref={answerField} form="session-response" rows={isCoding ? 4 : 8} maxLength={12000}
               aria-describedby={isCoding || tooLong ? "submission-help" : undefined}
-              readOnly={busy} value={answer}
-              placeholder={!isCoding ? "Take a moment to think, then write your answer…" : followUp
+              readOnly={busy || voice.recording} value={answer}
+              placeholder={voice.active && voice.dictation
+                ? "Your words will appear here. You can also type…"
+                : !isCoding ? "Take a moment to think, then write your answer…" : followUp
                 ? "Respond to the follow-up in your own words…"
                 : "Describe your logic, important edge cases and time complexity…"}
               onChange={event => saveDraft({ ...session, answer: event.target.value })}

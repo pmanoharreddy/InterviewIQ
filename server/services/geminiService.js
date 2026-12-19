@@ -1,5 +1,6 @@
 const { GoogleGenAI } = require("@google/genai");
 const { sampleSchema, sampleInstructions, decodeSamples } = require("./codingSamples");
+const { topics, ratings, focusInstruction, adaptiveInstruction } = require("./adaptiveLearning");
 
 const ai = new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY,
@@ -119,6 +120,10 @@ function readResponse(text, interviewType, progress) {
             const turn = { type: parsed.type, question: parsed.question.trim() };
             if (parsed.type === "FOLLOW_UP") return followUp ? null : turn;
             if (parsed.type !== "NEXT_QUESTION" || questionNumber >= totalQuestions) return null;
+            if (progress.adaptive) {
+                if (!ratings.includes(parsed.rating)) return null;
+                turn.rating = parsed.rating;
+            }
             if (!coding) return turn;
             if (!completeQuestion(turn.question, "DSA")) return null;
             return { ...turn, samples: decodeSamples(parsed.samples) };
@@ -181,7 +186,8 @@ async function generateInterviewQuestion(
     role,
     experience,
     difficulty,
-    resumeText = ""
+    resumeText = "",
+    focus
 ) {
     let prompt = "";
     let config = CONFIG.TECHNICAL;
@@ -332,6 +338,7 @@ Rules:
 `;
 }
 
+    if (focus) prompt += "\n" + focusInstruction(focus, interviewType === "DSA");
     return generateGeminiResponse(prompt, config, interviewType);
 }
 
@@ -346,7 +353,8 @@ async function generateFollowUpQuestion(
     questionNumber,
     resumeText = "",
     totalQuestions = 10,
-    followUp = false
+    followUp = false,
+    { adaptive = false, focus } = {}
 ) {
     // The last follow-up finishes the session without another generation request.
     if (followUp && questionNumber === totalQuestions) {
@@ -361,18 +369,21 @@ async function generateFollowUpQuestion(
     };
     const lastTopic = questionNumber === totalQuestions;
     const coding = interviewType === "DSA";
+    const adjust = adaptive && !lastTopic;
     const actions = [lastTopic ? "END_INTERVIEW" : "NEXT_QUESTION"];
     if (!followUp) actions.push("FOLLOW_UP");
     const responseJsonSchema = {
         type: "object",
         properties: {
             type: { type: "string", enum: actions },
+            ...(adjust && { rating: { type: "string", enum: ratings } }),
             question: { type: lastTopic ? ["string", "null"] : "string" },
             ...(coding && { samples: sampleSchema }),
         },
-        required: coding ? ["type", "question", "samples"] : ["type", "question"],
+        required: ["type", ...(adjust ? ["rating"] : []), "question", ...(coding ? ["samples"] : [])],
     };
-    const nextStep = lastTopic ? "END_INTERVIEW" : "NEXT_QUESTION on a new topic";
+    const nextStep = lastTopic ? "END_INTERVIEW" : adjust && focus
+        ? "NEXT_QUESTION with a new challenge for the practice focus" : "NEXT_QUESTION on a new topic";
     const clarification = followUp
         ? "You have already asked a follow-up. Move on."
         : "If the answer needs clarification, you may instead ask one FOLLOW_UP about a specific gap.";
@@ -392,15 +403,16 @@ async function generateFollowUpQuestion(
 Conduct a ${difficulty} ${interviewType} interview for ${experience}. Main question ${questionNumber} of ${totalQuestions}.
 ${guidance[interviewType]}
 Return ${nextStep}. ${clarification}
-Ask one clear conversational question. Avoid repeating covered concepts.
+Ask one clear conversational question. ${adjust && focus ? "Use a new scenario for the same focus." : "Avoid repeating covered concepts."}
 Do not provide a solution, hint, feedback, score or markdown.
-Return JSON only with "type", "question"${coding ? ' and "samples"' : ''}. Use null for the question only when ending the interview.
+${adjust ? adaptiveInstruction(difficulty, focus, coding) : ""}
+Return JSON only with ${responseJsonSchema.required.join(", ")}. Use null for the question only when ending the interview.
 ${coding ? sampleInstructions + '\nFor NEXT_QUESTION include a complete coding problem of at least 15 words ending in punctuation. For FOLLOW_UP or END_INTERVIEW return an empty samples array.' : ''}
 Interview data:
 ${JSON.stringify(context)}
 `;
     return generateGeminiResponse(prompt, { ...CONFIG.FOLLOW_UP, responseJsonSchema }, "FOLLOW_UP", {
-        questionNumber, totalQuestions, followUp, coding,
+        questionNumber, totalQuestions, followUp, coding, adaptive: adjust,
     });
 }
 
@@ -412,7 +424,7 @@ async function generateInterviewEvaluation(
     const conversationHistory = conversation
         .map(
             (item, index) => `
-Question ${index + 1}:
+Question ${item.questionNumber || index + 1}${item.followUp ? " (follow-up)" : ""}${item.difficulty ? " at " + item.difficulty : ""}:
 ${item.question}
 
 Candidate Answer:
@@ -469,6 +481,7 @@ Interview Type: ${interviewType}
 Role: ${settings.role || "General"}
 Experience: ${settings.experience || "Unspecified"}
 Difficulty: ${settings.difficulty || "Unspecified"}
+${settings.adaptive ? "Adaptive interview. Judge each answer at its stated question difficulty. " + (settings.focus ? "Practice focus was " + settings.focus + "." : "") : ""}
 
 Interview Conversation:
 ${conversationHistory}
@@ -520,7 +533,8 @@ Return ONLY valid JSON in this exact format:
         "Third area for improvement"
     ],
     "feedback": "Detailed feedback paragraph here",
-    "answerNotes": ["One specific coaching note per answer in transcript order"]
+    "answerNotes": ["One specific coaching note per answer in transcript order"],
+    "topicScores": [{"topic": "A topic from the allowed list", "score": 75, "questionNumber": 1}]
 }
 
 Rules:
@@ -529,6 +543,8 @@ Rules:
 - Improvements array must have exactly 3 items.
 - Feedback must be between 80-150 words.
 - Return exactly ${conversation.length} answerNotes, including follow-ups. Each is a plain string of at most 25 words with one precise correction or next step, grounded in that answer.
+- For topicScores, choose up to five distinct topics actually tested from this list: ${topics[interviewType].join(", ")}.
+- Rate performance on each topic from 0 to 100 using the same rubric, combining any follow-up with the main answer. Give one supporting main questionNumber for each topic. Omit untested topics. Use [] if none apply.
 - Do not wrap the response in markdown.
 - Do not use triple backticks.
 - Return ONLY valid JSON.

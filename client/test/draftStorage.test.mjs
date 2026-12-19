@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { browserKey, clearDrafts, persistDraft, readDraft, writeDraft } from "../src/draftStorage.js";
+import { settingsFor } from "../src/interviews.js";
 
 function storage() {
   const values = new Map();
@@ -15,6 +16,19 @@ const draft = {
   interviewType: "DSA", interviewId: "i1", firstQuestion: "Find a duplicate.",
   answer: "I would use a set.", coding: { python: "def solve(x):\n    return None" },
 };
+
+test("adaptive drafts resume at the current level while a new round reuses only the starting settings", () => {
+  const tab = { localStorage: storage(), sessionStorage: storage() };
+  const setup = { interviewType: "DSA", role: "", experience: "Fresher", totalQuestions: 3,
+    difficulty: "Medium", adaptive: true };
+  const session = { ...draft, ...setup, currentDifficulty: "Hard", focus: "Hash maps",
+    questionNumber: 2, conversation: [{ questionNumber: 1, difficulty: "Medium" }] };
+  writeDraft("u1", session, null, tab);
+  const restored = readDraft("u1", tab);
+  assert.deepEqual(restored, session);
+  assert.deepEqual(settingsFor(restored), setup);
+  assert.equal(settingsFor({ ...restored, adaptive: false }).adaptive, undefined);
+});
 
 test("an existing tab draft stays private until explicitly saved in the browser", () => {
   const tab = { localStorage: storage(), sessionStorage: storage() };

@@ -11,7 +11,7 @@ export default function InterviewList({ interviews }) {
           <Link to={`/history/${interview._id}`} state={{ historySearch: search }}>
             <div>
               <strong>{titleFor(interview)}</strong>
-              <p>{[interview.difficulty, interview.experience,
+              <p>{[interview.adaptive ? "Adaptive · " + (interview.focus || interview.difficulty) : interview.difficulty, interview.experience,
                 interview.totalQuestions && `${interview.totalQuestions} questions`].filter(Boolean).join(" · ")}</p>
             </div>
             <time dateTime={interview.createdAt}>{dateFor(interview.createdAt)}</time>

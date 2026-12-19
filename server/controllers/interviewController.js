@@ -6,6 +6,8 @@ const {
 const Interview = require("../models/Interview");
 const pdf = require("pdf-parse");
 const { Types } = require("mongoose");
+const { levels, validFocus, topicScoresFor, reportFields, windowSize,
+    learningProfiles, nextLevel } = require("../services/adaptiveLearning");
 
 const formats = ["HR", "Technical", "DSA", "Resume"];
 const formatLabels = { HR: "Behavioral", DSA: "Algorithms" };
@@ -14,14 +16,15 @@ const validTurns = (turns, limit) => Array.isArray(turns) && turns.length <= lim
     hasText(turn?.question) && turn.question.length <= 12000 &&
     hasText(turn?.answer) && turn.answer.length <= 12000
 );
-const summaryFields = "role interviewType experience difficulty totalQuestions overallScore createdAt";
+const summaryFields = "role interviewType experience difficulty totalQuestions overallScore createdAt adaptive focus";
 const evaluationFields = [
     "overallScore", "technicalScore", "problemSolvingScore", "communicationScore",
     "confidenceScore", "strengths", "improvements", "feedback", "answerNotes",
 ];
 
-function validSettings({ interviewType, role = "", difficulty, experience, totalQuestions = 10 }) {
+function validSettings({ interviewType, role = "", difficulty, experience, totalQuestions = 10, adaptive = false, focus }) {
     return formats.includes(interviewType) && [3, 5, 10].includes(totalQuestions) &&
+        typeof adaptive === "boolean" && (!adaptive || (levels.includes(difficulty) && validFocus(interviewType, focus))) &&
         hasText(difficulty) && difficulty.length <= 40 && hasText(experience) && experience.length <= 40 &&
         typeof role === "string" && role.length <= 100 &&
         (interviewType !== "Technical" || hasText(role));
@@ -75,6 +78,7 @@ exports.startInterview = async (req, res) => {
         const settings = { ...req.body };
         // FormData sends numbers as strings.
         settings.totalQuestions = Number(settings.totalQuestions ?? 10);
+        if (settings.adaptive === "true" || settings.adaptive === "false") settings.adaptive = settings.adaptive === "true";
         if (!validSettings(settings)) {
             return res.status(400).json({ success: false, message: "Choose an interview type, experience and difficulty, and a role for technical interviews." });
         }
@@ -95,18 +99,29 @@ exports.startInterview = async (req, res) => {
             }
         }
 
+        // Derive the focus from this account's scores, never from the setup form.
+        let focus;
+        if (settings.adaptive) {
+            const filter = { user: req.user.id, interviewType };
+            if (interviewType === "Technical") filter.role = role;
+            const reports = await Interview.find(filter).select(reportFields)
+                .sort({ createdAt: -1, _id: -1 }).limit(windowSize).lean();
+            focus = learningProfiles(reports)[0]?.focus;
+        }
         const generated = await generateInterviewQuestion(
             interviewType,
             role,
             experience,
             difficulty,
-            resumeText
+            resumeText,
+            focus
         );
 
         return res.status(200).json({
             success: true,
             interviewId: new Types.ObjectId(),
             totalQuestions: settings.totalQuestions,
+            ...(settings.adaptive && { adaptive: true, focus }),
             ...(interviewType === "DSA" ? generated : { question: generated }),
             resumeText,
         });
@@ -131,6 +146,8 @@ exports.submitAnswer = async (req, res) => {
             totalQuestions = 10,
             followUp = false,
             resumeText = "",
+            adaptive = false,
+            focus,
         } = req.body || {};
 
         if (!validSettings(req.body || {}) || !hasText(currentQuestion) || currentQuestion.length > 12000 || !hasText(answer) ||
@@ -154,13 +171,15 @@ exports.submitAnswer = async (req, res) => {
             questionNumber,
             resumeText,
             totalQuestions,
-            followUp
+            followUp,
+            { adaptive, focus }
         );
 
         return res.status(200).json({
             success: true,
             type: result.type,
             nextQuestion: result.question,
+            ...(adaptive && result.type === "NEXT_QUESTION" && { nextDifficulty: nextLevel(difficulty, result.rating) }),
             ...(result.samples && { samples: result.samples }),
         });
 
@@ -171,27 +190,32 @@ exports.submitAnswer = async (req, res) => {
 exports.evaluateInterview = async (req, res) => {
     try {
 
-        const { interviewId, conversation, interviewType, role, experience, difficulty, totalQuestions } = req.body || {};
+        const { interviewId, conversation, interviewType, role, experience, difficulty, totalQuestions, adaptive, focus } = req.body || {};
         // The original ten-question client did not limit follow-ups or send a length.
         const turnLimit = totalQuestions === undefined ? 40 : 2 * totalQuestions;
         if (!validSettings(req.body || {}) || !validTurns(conversation, turnLimit) || !conversation.length ||
+            (adaptive && conversation.some(turn => !levels.includes(turn.difficulty))) ||
             (interviewId !== undefined && (typeof interviewId !== "string" || !Types.ObjectId.isValid(interviewId)))) {
             return res.status(400).json({ success: false, message: "Valid interview settings and answered questions are required." });
         }
 
         const filter = { _id: interviewId || new Types.ObjectId(), user: req.user.id };
-        const scoreFields = evaluationFields.join(" ") + " createdAt -_id";
+        const scoreFields = evaluationFields.join(" ") + " topicScores adaptive focus createdAt -_id";
         const existing = interviewId && await Interview.findOne(filter).select(scoreFields).lean();
         if (existing) return res.json({ success: true, interviewId, result: existing });
 
-        const turns = conversation.map(({ question, answer, questionNumber, followUp }) => ({
+        const turns = conversation.map(({ question, answer, questionNumber, followUp, difficulty: level }) => ({
             question,
             answer,
+            ...(adaptive && { difficulty: level }),
             questionNumber: Number.isInteger(questionNumber) ? questionNumber : undefined,
             followUp: followUp === true,
         }));
-        const evaluation = await generateInterviewEvaluation(turns, interviewType, { role, experience, difficulty });
+        const evaluation = await generateInterviewEvaluation(turns, interviewType, { role, experience, difficulty, adaptive, focus });
         const record = { interviewType, role, experience, difficulty, totalQuestions, conversation: turns };
+        if (adaptive) Object.assign(record, { adaptive: true, focus });
+        const scores = topicScoresFor(interviewType, evaluation.topicScores, turns);
+        if (scores.length) record.topicScores = scores;
         for (const field of evaluationFields) record[field] = evaluation[field];
         // Never attach a note to the wrong answer if the model skipped an entry.
         if (!Array.isArray(record.answerNotes) || record.answerNotes.length !== turns.length ||
@@ -287,9 +311,13 @@ exports.getDashboardAnalytics = async (req, res) => {
                 recentInterviews: [
                     { $limit: 5 },
                     { $project: {
-                        interviewType: 1, role: 1, experience: 1, difficulty: 1, totalQuestions: 1,
+                        interviewType: 1, role: 1, experience: 1, difficulty: 1, totalQuestions: 1, adaptive: 1, focus: 1,
                         overallScore: 1, createdAt: 1, improvements: { $slice: [{ $ifNull: ["$improvements", []] }, 1] },
                     } },
+                ],
+                learning: [
+                    { $limit: 50 },
+                    { $project: Object.fromEntries(reportFields.split(" ").map(key => [key, 1])) },
                 ],
             } },
         ]);
@@ -303,6 +331,7 @@ exports.getDashboardAnalytics = async (req, res) => {
                 latestScore: stats?.latestScore ?? 0,
             },
             recentInterviews: dashboard.recentInterviews,
+            learning: learningProfiles(dashboard.learning || []),
         });
 
     } catch (error) {

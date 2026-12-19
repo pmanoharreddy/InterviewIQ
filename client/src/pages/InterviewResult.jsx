@@ -24,6 +24,14 @@ function Revision({ index }) {
   );
 }
 
+function reviewAnswer(questionNumber) {
+  const entry = document.getElementById("question-" + questionNumber);
+  if (!entry) return;
+  entry.open = true;
+  entry.querySelector("summary").focus({ preventScroll: true });
+  entry.scrollIntoView({ block: "start" });
+}
+
 function Transcript({ interview }) {
   const turns = interview.conversation;
   const section = useRef(null);
@@ -46,9 +54,9 @@ function Transcript({ interview }) {
     <section ref={section} className="transcript">
       <h2>Questions &amp; answers</h2>
       {turns.map((turn, index) => (
-        <details key={index} open={index === 0}>
+        <details key={index} open={index === 0} id={turn.followUp ? undefined : "question-" + (turn.questionNumber || index + 1)}>
           <summary>
-            <span>{turn.followUp ? "Follow-up" : `Q${turn.questionNumber || index + 1}`}</span>
+            <span>{turn.followUp ? "Follow-up" : `Q${turn.questionNumber || index + 1}`}{turn.difficulty && " · " + turn.difficulty}</span>
             {turn.question}
           </summary>
           <div className="answer-copy">
@@ -89,11 +97,17 @@ export default function InterviewResult({ interview }) {
       <header className="spread-heading">
         <div>
           <h1>{result.interviewType ? titleFor(result) : "Interview notes"}</h1>
-          <p>{[dateFor(result.createdAt), result.difficulty, result.experience,
+          <p>{[dateFor(result.createdAt), result.adaptive ? "Adaptive" : result.difficulty, result.experience,
             result.totalQuestions && result.totalQuestions + " questions"].filter(Boolean).join(" · ")}</p>
         </div>
         <div className="overall"><span>Overall score</span><strong>{result.overallScore}</strong> / 100</div>
       </header>
+      {result.adaptive && (
+        <div className="level-history">
+          <strong>{result.focus ? "Focus on " + result.focus : "Adaptive round"}</strong>
+          <span>{result.conversation?.filter(turn => !turn.followUp).map(turn => turn.difficulty).join(" → ")}</span>
+        </div>
+      )}
       <section className="score-breakdown">
         <div>
           <h2>Interviewer feedback</h2>
@@ -108,6 +122,24 @@ export default function InterviewResult({ interview }) {
           ))}
         </dl>
       </section>
+      {result.topicScores?.length > 0 && (
+        <section className="topic-review">
+          <h2>Skills in this round</h2>
+          <ul>
+            {result.topicScores.map(item => (
+              <li key={item.topic}>
+                <span>{item.topic}</span>
+                <button type="button" className="quiet" onClick={() => reviewAnswer(item.questionNumber)}
+                  aria-label={`Review question ${item.questionNumber} for ${item.topic}`}>
+                  Q{item.questionNumber}
+                </button>
+                <strong>{item.score} / 100</strong>
+              </li>
+            ))}
+          </ul>
+          <p>Gemini estimated these scores from your answers. Select a question number to review your answer.</p>
+        </section>
+      )}
       <div className="report-notes">
         <section>
           <h2>What worked</h2>

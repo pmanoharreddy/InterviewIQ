@@ -34,6 +34,24 @@ Select **JSON guide** for input formats. On built-in questions, **Use example** 
 
 In the editor, Ctrl/Command + Enter runs the code. In the explanation field, it submits the answer. Submitting sends the selected solution and explanation for review. Custom test inputs and logs stay in the browser. Follow-ups let you reopen the original question and keep the previous code for reference. Only changed code is sent again. Each new main question starts with fresh code.
 
+### Voice and text
+
+Choose **Text** (the default) or **Voice** in **New interview**. You can change modes in the middle of a question and keep your answer. Voice mode reads new questions and follow-ups aloud when playback is available. Select **Read aloud** to replay a question or **Stop reading** to skip playback. Reopening a draft keeps the mode and starts quietly.
+
+Select **Start speaking** to use your microphone. Speak in English, then select **Stop speaking** to edit the transcript. **Continue speaking** appends to the existing answer. Only **Submit answer** sends the reviewed text for evaluation. In Algorithms, dictation fills the explanation and leaves the code editor alone.
+
+Voice input uses the browser’s [speech recognition service](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition) on HTTPS or localhost. Some browsers process speech online. InterviewIQ saves the transcript with your ordinary draft and sends the submitted text through the existing interview API. It does not store microphone audio. If speech recognition is unavailable or permission is denied, you can type in the same field. Switching to Text, hiding the tab or leaving the interview stops audio.
+
+### Adaptive learning
+
+Choose **Adaptive learning** in **New interview**, or select a format in the journal and click **Practice my weak areas** for a three-question setup. You can change the starting level and round length. With no saved scores, the first question starts at your chosen level and the next questions adapt to your answers.
+
+The journal groups the latest 50 reports by interview format and technical role. Each group shows up to five recent interviews. The lowest average suggests a practice focus. The change column compares the two newest scores for each skill. Older reports contribute their existing scores. New reports can also include topic scores linked to a specific question. An untested topic has no score.
+
+At the start of an adaptive round the server checks your five latest reports for that format and role. It sends only the selected skill from those reports to Gemini. When generating the next question, Gemini rates the last answer together with any follow-up. A strong answer moves the next question up one level, a developing answer moves it down one, and a steady answer keeps the level. Follow-ups stay on the same level. The report shows the difficulty of each question. These adjustments use the existing generation requests.
+
+Built-in Algorithms questions use a fixed level when live generation is unavailable. Their completed reports can still inform future practice.
+
 ## Where the data goes
 
 - The active interview uses the current tab's session storage by default. For technical, algorithms and behavioral interviews, you can select **Keep this draft after closing the tab** to store one unfinished interview per account in this browser's local storage. This includes answers, code and custom test inputs. Use this option on a private device. You can uncheck it to return to tab-only storage. Resume interviews always stay in the current tab.

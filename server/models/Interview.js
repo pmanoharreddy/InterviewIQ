@@ -37,12 +37,19 @@ const interviewSchema = new mongoose.Schema(
         },
 
         totalQuestions: { type: Number, enum: [3, 5, 10] },
+        adaptive: Boolean,
+        focus: String,
+        topicScores: {
+            type: [{ _id: false, topic: String, score: { type: Number, min: 0, max: 100 }, questionNumber: Number }],
+            default: undefined,
+        },
         answerNotes: { type: [String], default: undefined },
 
         conversation: [
             {
                 questionNumber: Number,
                 followUp: Boolean,
+                difficulty: { type: String, enum: ["Easy", "Medium", "Hard"] },
                 question: {
                     type: String,
                     required: true,
