@@ -5,9 +5,11 @@ import InterviewMode from "../components/InterviewMode";
 import { api, requestError, serviceUnavailable } from "../config";
 import { builtInInterview } from "../coding/interviewQuestions";
 import { formats } from "../interviews";
+import { companyProfiles } from "../companies";
 import "./Interview.css";
 
 const roles = [
+  "Software Development Engineer",
   "Frontend Developer", "Backend Developer", "Full Stack Developer", "Java Developer",
   "Data Science", "DevOps", "QA", "Mobile Developer",
 ];
@@ -35,8 +37,12 @@ export default function Interview() {
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [replaceDraft, setReplaceDraft] = useState(false);
+  const technical = settings.interviewType === "Technical";
+  const profile = companyProfiles[settings.company];
+  const reading = (settings.interviewType === "HR" || settings.interviewType === "Resume")
+    ? profile?.valuesUrl || profile?.url : profile?.url;
   const suggestedFocus = state?.settings?.interviewType === settings.interviewType &&
-    state.settings.role === settings.role ? state.focusPreview : null;
+    (!technical || state.settings.role === settings.role) ? state.focusPreview : null;
   const request = useRef(null);
   useEffect(() => () => request.current?.abort(), [externalRevision]);
 
@@ -45,13 +51,14 @@ export default function Interview() {
     setError(null);
     if (name === "interviewType") setResume(null);
     const changes = { [name]: name === "totalQuestions" ? Number(value) : name === "adaptive" ? checked : value };
-    if (name === "interviewType") changes.role = "";
+    if ((name === "interviewType" && !settings.company) || (name === "company" && !value && !technical)) changes.role = "";
     setSettings(prev => ({ ...prev, ...changes }));
   }
 
   function openSession({ question, interviewId, resumeText, builtInQuestions, samples, adaptive, focus }) {
     saveDraft({
       ...settings, answerMode, firstQuestion: question, interviewId, resumeText, builtInQuestions, samples,
+      ...(builtInQuestions && { company: undefined, role: "" }),
       adaptive: adaptive === true && !builtInQuestions, focus,
       questionNumber: 1, conversation: [], answer: "",
     });
@@ -82,6 +89,10 @@ export default function Interview() {
       });
       controller.signal.throwIfAborted();
       if (typeof data?.question === "string" && data.question.trim() && data.interviewId) {
+        if (settings.company && data.company !== settings.company) {
+          setError({ message: "The server couldn’t start this company practice. Try again or choose General practice." });
+          return;
+        }
         openSession(data);
         return;
       }
@@ -95,7 +106,7 @@ export default function Interview() {
 
     const canUseBuiltIn = settings.interviewType === "DSA" && (!failure || serviceUnavailable(failure));
     // Preserve existing drafts and show any rate-limit retry instructions.
-    if (canUseBuiltIn && !draft && failure?.response?.status !== 429) {
+    if (canUseBuiltIn && !draft && !settings.company && failure?.response?.status !== 429) {
       openSession(builtInInterview(settings));
     } else {
       const message = "Could not start the interview. Try again.";
@@ -107,8 +118,8 @@ export default function Interview() {
     return (
       <div>
         <label className="field-label" htmlFor={name}>{label}</label>
-        <select required name={name} id={name} value={settings[name]} onChange={change}>
-          {name === "role" && <option value="">Choose a role</option>}
+        <select required={name !== "role" || technical} name={name} id={name} value={settings[name]} onChange={change}>
+          {name === "role" && <option value="">{technical ? "Choose a role" : "Any role"}</option>}
           {options.map(value => <option key={value} value={value}>{value}</option>)}
         </select>
       </div>
@@ -132,8 +143,27 @@ export default function Interview() {
             ))}
           </div>
           <p className="format-hint">{descriptions[settings.interviewType]}</p>
-          {settings.interviewType === "DSA" && <Link className="quiet" to="/coding">Practice with built-in tests →</Link>}
-          {settings.interviewType === "Technical" && select("role", "Target role", roles)}
+          {settings.interviewType === "DSA" && <Link className="quiet coding-link" to="/coding">Practice with built-in tests →</Link>}
+          <div className={technical || profile ? "target-fields" : undefined}>
+            <div>
+              <label className="field-label" htmlFor="company">Target company</label>
+              <select name="company" id="company" value={settings.company || ""} onChange={change}>
+                <option value="">General practice</option>
+                {Object.keys(companyProfiles).map(name => <option key={name}>{name}</option>)}
+              </select>
+            </div>
+            {(technical || profile) && select("role", technical ? "Target role" : "Target role (optional)", roles)}
+          </div>
+          {profile && (
+            <div className="company-preview" aria-live="polite">
+              <div>
+                <strong>{settings.company} practice</strong>
+                <a href={reading} target="_blank" rel="noopener noreferrer">About {settings.company} ↗</a>
+              </div>
+              <p>{profile[settings.interviewType]}</p>
+              <small>Original InterviewIQ questions for unofficial practice.</small>
+            </div>
+          )}
           {settings.interviewType === "Resume" && (
             <div className="resume-input">
               <label className="field-label" htmlFor="resume">Resume PDF</label>
@@ -193,7 +223,7 @@ export default function Interview() {
           {error?.canUseBuiltIn ? (
             <button type="button" className="quiet" disabled={draft && !replaceDraft}
               onClick={() => openSession(builtInInterview(settings))}>
-              Start with {settings.totalQuestions} built-in questions
+              {settings.company ? "Switch to general practice with " : "Start with "}{settings.totalQuestions} built-in questions
             </button>
           ) : error && <Link className="quiet" to="/practice">Try a sample question</Link>}
         </aside>

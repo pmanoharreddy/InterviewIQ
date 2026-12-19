@@ -84,7 +84,7 @@ export default function InterviewHistory() {
       <ResumeDraft />
       <form key={`filters-${searchKey}`} onSubmit={filter}>
         <label>Search interviews
-          <input type="search" name="q" defaultValue={q} placeholder="Role, format, difficulty or question" maxLength={80} />
+          <input type="search" name="q" defaultValue={q} placeholder="Company, role, format, difficulty or question" maxLength={80} />
         </label>
         <label>Format
           <select name="format" defaultValue={format}>

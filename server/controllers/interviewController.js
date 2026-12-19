@@ -6,6 +6,7 @@ const {
 const Interview = require("../models/Interview");
 const pdf = require("pdf-parse");
 const { Types } = require("mongoose");
+const { companies } = require("../services/companyPractice");
 const { levels, validFocus, topicScoresFor, reportFields, windowSize,
     learningProfiles, nextLevel } = require("../services/adaptiveLearning");
 
@@ -16,14 +17,15 @@ const validTurns = (turns, limit) => Array.isArray(turns) && turns.length <= lim
     hasText(turn?.question) && turn.question.length <= 12000 &&
     hasText(turn?.answer) && turn.answer.length <= 12000
 );
-const summaryFields = "role interviewType experience difficulty totalQuestions overallScore createdAt adaptive focus";
+const summaryFields = "role company interviewType experience difficulty totalQuestions overallScore createdAt adaptive focus";
 const evaluationFields = [
     "overallScore", "technicalScore", "problemSolvingScore", "communicationScore",
     "confidenceScore", "strengths", "improvements", "feedback", "answerNotes",
 ];
 
-function validSettings({ interviewType, role = "", difficulty, experience, totalQuestions = 10, adaptive = false, focus }) {
+function validSettings({ interviewType, role = "", company = "", difficulty, experience, totalQuestions = 10, adaptive = false, focus }) {
     return formats.includes(interviewType) && [3, 5, 10].includes(totalQuestions) &&
+        (company === "" || companies.includes(company)) &&
         typeof adaptive === "boolean" && (!adaptive || (levels.includes(difficulty) && validFocus(interviewType, focus))) &&
         hasText(difficulty) && difficulty.length <= 40 && hasText(experience) && experience.length <= 40 &&
         typeof role === "string" && role.length <= 100 &&
@@ -82,7 +84,7 @@ exports.startInterview = async (req, res) => {
         if (!validSettings(settings)) {
             return res.status(400).json({ success: false, message: "Choose an interview type, experience and difficulty, and a role for technical interviews." });
         }
-        const { interviewType, role, experience, difficulty } = settings;
+        const { interviewType, role, experience, difficulty, company } = settings;
         let resumeText = "";
         if (interviewType === "Resume") {
             if (req.file?.buffer.subarray(0, 5).toString() !== "%PDF-") {
@@ -114,14 +116,14 @@ exports.startInterview = async (req, res) => {
             experience,
             difficulty,
             resumeText,
-            focus,
-            req.generationSignal
+            { company, focus, signal: req.generationSignal }
         );
 
         return res.status(200).json({
             success: true,
             interviewId: new Types.ObjectId(),
             totalQuestions: settings.totalQuestions,
+            ...(company && { company }),
             ...(settings.adaptive && { adaptive: true, focus }),
             ...(interviewType === "DSA" ? generated : { question: generated }),
             resumeText,
@@ -149,6 +151,7 @@ exports.submitAnswer = async (req, res) => {
             followUp = false,
             resumeText = "",
             adaptive = false,
+            company,
             focus,
         } = req.body || {};
 
@@ -174,7 +177,7 @@ exports.submitAnswer = async (req, res) => {
             resumeText,
             totalQuestions,
             followUp,
-            { adaptive, focus, signal: req.generationSignal }
+            { adaptive, company, focus, signal: req.generationSignal }
         );
 
         return res.status(200).json({
@@ -194,10 +197,10 @@ exports.submitAnswer = async (req, res) => {
 // still being generated. Never share a pending report between accounts.
 const pendingReports = new Map();
 
-async function scoreAndSave(user, { interviewId, conversation, interviewType, role, experience,
+async function scoreAndSave(user, { interviewId, conversation, interviewType, role, company, experience,
     difficulty, totalQuestions, adaptive, focus }) {
     const filter = { _id: interviewId || new Types.ObjectId(), user };
-    const scoreFields = evaluationFields.join(" ") + " topicScores adaptive focus createdAt -_id";
+    const scoreFields = evaluationFields.join(" ") + " company companyNote topicScores adaptive focus createdAt -_id";
     const existing = interviewId && await Interview.findOne(filter).select(scoreFields).lean();
     if (existing) return { interviewId, result: existing };
 
@@ -208,8 +211,14 @@ async function scoreAndSave(user, { interviewId, conversation, interviewType, ro
         questionNumber: Number.isInteger(questionNumber) ? questionNumber : undefined,
         followUp: followUp === true,
     }));
-    const evaluation = await generateInterviewEvaluation(turns, interviewType, { role, experience, difficulty, adaptive, focus });
+    const evaluation = await generateInterviewEvaluation(turns, interviewType, { role, company, experience, difficulty, adaptive, focus });
     const record = { interviewType, role, experience, difficulty, totalQuestions, conversation: turns };
+    if (company) {
+        record.company = company;
+        if (hasText(evaluation.companyNote) && evaluation.companyNote.length <= 600) {
+            record.companyNote = evaluation.companyNote.trim();
+        }
+    }
     if (adaptive) Object.assign(record, { adaptive: true, focus });
     const scores = topicScoresFor(interviewType, evaluation.topicScores, turns);
     if (scores.length) record.topicScores = scores;
@@ -278,7 +287,7 @@ exports.getInterviewHistory = async (req, res) => {
         if (format) filter.interviewType = format;
         if (q.trim()) {
             const search = new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
-            filter.$or = ["role", "interviewType", "difficulty", "experience", "conversation.question"]
+            filter.$or = ["role", "company", "interviewType", "difficulty", "experience", "conversation.question"]
                 .map(key => ({ [key]: search }));
             // Search the labels people see in the UI as well as the stored format codes.
             for (const [code, label] of Object.entries(formatLabels)) {
@@ -331,7 +340,7 @@ exports.getDashboardAnalytics = async (req, res) => {
                 recentInterviews: [
                     { $limit: 5 },
                     { $project: {
-                        interviewType: 1, role: 1, experience: 1, difficulty: 1, totalQuestions: 1, adaptive: 1, focus: 1,
+                        interviewType: 1, role: 1, company: 1, experience: 1, difficulty: 1, totalQuestions: 1, adaptive: 1, focus: 1,
                         overallScore: 1, createdAt: 1, improvements: { $slice: [{ $ifNull: ["$improvements", []] }, 1] },
                     } },
                 ],

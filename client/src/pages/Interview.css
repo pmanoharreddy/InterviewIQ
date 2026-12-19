@@ -2,13 +2,21 @@
 .setup form { display: grid; grid-template-columns: 1.65fr 1fr; align-items: start; gap: clamp(40px, 7vw, 110px); margin-top: 40px; }
 .setup fieldset { padding: 0; border: 0; margin: 0; min-width: 0; }
 .setup legend { font: 400 clamp(24px, 2.3vw, 34px)/1.15 var(--serif); letter-spacing: -.04em; padding: 0 0 24px; }
-.format-choice, .setup-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+.format-choice, .setup-pair, .target-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
 .setup label:has(input) { display: flex; align-items: center; gap: 12px; cursor: pointer; }
 .setup input:is([type="radio"], [type="checkbox"]) { margin: 0; width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; }
 .format-choice label { padding: 20px 16px; border: 1px solid var(--line); background: var(--sheet); font-weight: 600; }
 .format-choice label:has(:checked) { border-color: var(--accent); color: var(--accent); background: #f5e9dc; }
 .format-hint, .resume-input p, .setup-length p { color: var(--muted); font-size: 15px; line-height: 1.55; }
 .format-hint { margin: 15px 0 30px; }
+.setup .coding-link { margin: -18px 0 15px; }
+.company-preview { margin-top: 16px; padding: 14px 18px; background: #e8eadf; border-left: 3px solid var(--accent); }
+.company-preview > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; }
+.company-preview strong { font-size: 15px; }
+.company-preview a { color: var(--accent-dark); text-underline-offset: 3px; font-size: 14px; }
+.company-preview p { font-size: 15px; line-height: 1.5; margin: 6px 0; }
+.company-preview small { display: block; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.setup .resume-input { margin-top: 20px; }
 .setup-pair { margin-top: 24px; }
 .adaptive-option { margin-top: 24px; padding-block: 19px; border-top: 1px solid var(--line); }
 .adaptive-option label { font-weight: 600; }
@@ -29,6 +37,9 @@
   .setup { padding-block: 30px; }
   .setup form { grid-template-columns: minmax(0, 1fr); gap: 28px; margin-top: 25px; }
   .format-choice label { padding: 15px 10px; font-size: 15px; }
+}
+@media (max-width: 540px), (min-width: 761px) and (max-width: 1010px) {
+  .target-fields { grid-template-columns: 1fr; }
 }
 @media (max-width: 385px) {
   .setup-pair, .format-choice { grid-template-columns: 1fr; }

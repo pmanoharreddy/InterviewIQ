@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useOutletContext } from "react-router-dom";
 import { dateFor, settingsFor, titleFor } from "../interviews";
+import { practiceTarget } from "../companies";
 import "./InterviewResult.css";
 
 function Revision({ index }) {
@@ -97,7 +98,7 @@ export default function InterviewResult({ interview }) {
       <header className="spread-heading">
         <div>
           <h1>{result.interviewType ? titleFor(result) : "Interview notes"}</h1>
-          <p>{[dateFor(result.createdAt), result.adaptive ? "Adaptive" : result.difficulty, result.experience,
+          <p>{[practiceTarget(result), dateFor(result.createdAt), result.adaptive ? "Adaptive" : result.difficulty, result.experience,
             result.totalQuestions && result.totalQuestions + " questions"].filter(Boolean).join(" · ")}</p>
         </div>
         <div className="overall"><span>Overall score</span><strong>{result.overallScore}</strong> / 100</div>
@@ -122,6 +123,12 @@ export default function InterviewResult({ interview }) {
           ))}
         </dl>
       </section>
+      {result.company && result.companyNote && (
+        <section className="company-note">
+          <h2>For your next {result.company} practice</h2>
+          <p>{result.companyNote}</p>
+        </section>
+      )}
       {result.topicScores?.length > 0 && (
         <section className="topic-review">
           <h2>Skills in this round</h2>

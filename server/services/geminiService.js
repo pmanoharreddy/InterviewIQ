@@ -2,6 +2,7 @@ const { GoogleGenAI } = require("@google/genai");
 const { sampleSchema, sampleInstructions, decodeSamples } = require("./codingSamples");
 const { topics, ratings, focusInstruction, adaptiveInstruction } = require("./adaptiveLearning");
 const { createModelPolicy } = require("./modelPolicy");
+const { companyInstruction } = require("./companyPractice");
 
 const ai = new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY,
@@ -13,7 +14,7 @@ const questions = createModelPolicy(6500, 10000);
 const evaluations = createModelPolicy(12000, 18000);
 const scoreKeys = ["overallScore", "technicalScore", "problemSolvingScore", "communicationScore", "confidenceScore"];
 
-function reportSchema(format, answerCount) {
+function reportSchema(format, answerCount, company) {
     const score = { type: "integer", minimum: 0, maximum: 100 };
     const notes = count => ({ type: "array", items: { type: "string" }, minItems: count, maxItems: count });
     const properties = {
@@ -21,6 +22,7 @@ function reportSchema(format, answerCount) {
         strengths: notes(3),
         improvements: notes(3),
         feedback: { type: "string" },
+        ...(company && { companyNote: { type: "string" } }),
         answerNotes: notes(answerCount),
         topicScores: {
             type: "array", maxItems: 5,
@@ -213,8 +215,7 @@ async function generateInterviewQuestion(
     experience,
     difficulty,
     resumeText = "",
-    focus,
-    signal
+    { company, focus, signal } = {}
 ) {
     let prompt = "";
     let config = CONFIG.TECHNICAL;
@@ -224,6 +225,7 @@ async function generateInterviewQuestion(
 
         // Enhanced technical prompt based on role
         const roleSpecificTopics = {
+            "Software Development Engineer": "API design, data structures, software testing, debugging and reliability",
             "Backend": "REST APIs, microservices, caching, databases, message queues, API design",
             "Frontend": "React/Vue/Angular, state management, performance optimization, responsive design, browser APIs",
             "Full Stack": "Frontend and backend integration, REST APIs, databases, deployment, authentication",
@@ -274,8 +276,8 @@ Rules:
         // Difficulty descriptions for better calibration
         const difficultyGuide = {
             "Easy": "single concept, standard algorithms (two pointers, sliding window, hash maps), clear optimal solutions",
-            "Medium": "multiple concepts combined, requires optimization thinking, similar to Meta/Google L3-L4 questions",
-            "Hard": "complex algorithms (dynamic programming, advanced graphs, tries), multiple optimization layers, similar to Meta/Google L5+ questions"
+            "Medium": "multiple concepts combined with a meaningful optimization",
+            "Hard": "complex algorithms (dynamic programming, advanced graphs, tries), multiple optimization layers"
         };
 
         const guide = difficultyGuide[difficulty] || difficultyGuide["Medium"];
@@ -365,6 +367,10 @@ Rules:
 `;
 }
 
+    if (company) {
+        prompt += "\n" + companyInstruction(company, interviewType);
+        if (role && interviewType !== "Technical") prompt += "\nTarget role for this scenario: " + role;
+    }
     if (focus) prompt += "\n" + focusInstruction(focus, interviewType === "DSA");
     return generateGeminiResponse(prompt, config, interviewType, undefined, signal);
 }
@@ -381,7 +387,7 @@ async function generateFollowUpQuestion(
     resumeText = "",
     totalQuestions = 10,
     followUp = false,
-    { adaptive = false, focus, signal } = {}
+    { adaptive = false, company, focus, signal } = {}
 ) {
     // The last follow-up finishes the session without another generation request.
     if (followUp && questionNumber === totalQuestions) {
@@ -421,7 +427,7 @@ async function generateFollowUpQuestion(
         answer: index >= conversation.length - 2 ? turn.answer : turn.answer.slice(0, 300),
     }));
     const context = {
-        role: interviewType === "Technical" ? role : undefined,
+        role: interviewType === "Technical" || company ? role : undefined,
         resume: interviewType === "Resume" ? resumeText : undefined,
         history, currentQuestion, answer,
     };
@@ -429,6 +435,7 @@ async function generateFollowUpQuestion(
     const prompt = `
 Conduct a ${difficulty} ${interviewType} interview for ${experience}. Main question ${questionNumber} of ${totalQuestions}.
 ${guidance[interviewType]}
+${companyInstruction(company, interviewType)}
 Return ${nextStep}. ${clarification}
 Ask one clear conversational question. ${adjust && focus ? "Use a new scenario for the same focus." : "Avoid repeating covered concepts."}
 Do not provide a solution, hint, feedback, score or markdown.
@@ -460,7 +467,7 @@ ${item.answer}
         )
         .join("\n");
 
-    const config = { ...CONFIG.EVALUATION, responseJsonSchema: reportSchema(interviewType, conversation.length) };
+    const config = { ...CONFIG.EVALUATION, responseJsonSchema: reportSchema(interviewType, conversation.length, settings.company) };
 
     // Evaluation criteria based on interview type
     const evaluationCriteria = {
@@ -515,6 +522,7 @@ ${conversationHistory}
 
 Evaluation Instructions:
 
+${companyInstruction(settings.company, interviewType, true)}
 Score the candidate fairly and realistically based on the conversation.
 
 Evaluation Criteria:

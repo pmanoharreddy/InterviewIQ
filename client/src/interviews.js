@@ -6,6 +6,7 @@ export const formats = {
 };
 
 export function titleFor(interview) {
+  if (interview.company && interview.interviewType !== "Technical") return formats[interview.interviewType];
   return interview.role || formats[interview.interviewType] || "Interview";
 }
 
@@ -19,6 +20,7 @@ export function dateFor(value) {
 export function settingsFor(interview) {
   const { interviewType, role = "", difficulty, experience, totalQuestions = 10 } = interview;
   return { interviewType, role, experience, difficulty, totalQuestions,
+    ...(interview.company && { company: interview.company }),
     ...(interview.adaptive === true && { adaptive: true }) };
 }
 

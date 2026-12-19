@@ -10,7 +10,7 @@ export default function ResumeDraft() {
     <section className="resume-strip" aria-label="Unfinished interview">
       <div>
         <span className="draft-label">{draft.evaluationPending ? "Feedback pending" : "In progress"}</span>
-        <strong>{titleFor(draft)}{draft.adaptive && " · Adaptive"}{draft.answerMode === "voice" && " · Voice"}</strong>
+        <strong>{draft.company && draft.company + " · "}{titleFor(draft)}{draft.adaptive && " · Adaptive"}{draft.answerMode === "voice" && " · Voice"}</strong>
         <p>{draft.evaluationPending ? "Answers ready for review" :
           `Question ${draft.questionNumber || 1} of ${draft.totalQuestions || 10}${draft.followUp ? " · Follow-up" : ""}`}
           {" · "}{storage === "browser" ? "Saved in this browser" :

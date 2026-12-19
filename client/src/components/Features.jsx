@@ -3,7 +3,7 @@ import { questions } from "../practiceQuestions";
 import "./Features.css";
 
 const formats = [
-  ["Technical", "Choose from eight roles and work through design decisions, debugging and trade-offs."],
+  ["Technical", "Choose a role and an optional target company to practice debugging and design decisions."],
   ["Algorithms", "Explain your approach to a data structures problem and weigh the trade-offs."],
   ["Behavioral", "Practice telling a specific story about teamwork, conflict, or a difficult decision."],
   ["Resume", "Bring a PDF of your resume and field questions about the work you’ve actually done."],

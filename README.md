@@ -22,7 +22,7 @@ Code runs in browser workers using WebAssembly. Running tests uses no Gemini req
 
 ## Mock interviews
 
-1. Sign in and choose a technical, algorithms, behavioral, or resume interview. Technical interviews support eight roles.
+1. Sign in and choose a technical, algorithms, behavioral, or resume interview. Technical interviews support nine roles.
 2. Pick an experience level, difficulty and 3, 5, or 10 main questions. The interviewer can ask one follow-up per question.
 3. Submit each answer using the button or Ctrl/Command + Enter. Use **Pause & exit** to return to the journal. Resume from the journal, History or New interview. **Stop waiting** cancels the browser request and keeps your work available for a retry. If the server detects a disconnect it stops waiting for the question. Report generation can still finish in the background.
 4. Open a report to review your score breakdown, strengths, suggested improvements and answer notes when available. Rewrite any answer alongside the original. Print or save a PDF to keep the revision. Revisions stay on the page and do not change the saved score.
@@ -33,6 +33,14 @@ The **Algorithms** interview labels questions as **Gemini** or **Built-in**. Eac
 Select **JSON guide** for input formats. On built-in questions, **Use example** fills both empty test fields with an editable example for that question. Older drafts without samples still support custom input.
 
 In the editor, Ctrl/Command + Enter runs the code. In the explanation field, it submits the answer. Submitting sends the selected solution and explanation for review. Custom test inputs and logs stay in the browser. Follow-ups let you reopen the original question and keep the previous code for reference. Only changed code is sent again. Each new main question starts with fresh code.
+
+### Company practice
+
+In **New interview**, choose **Target company** to practice for TCS, Infosys, Accenture, Cognizant, Amazon, Microsoft or Google. **General practice** is the default. Select a target role for a technical round. For the other formats you can optionally add a role after choosing a company. The preview explains the exercise and links to the employer’s public material.
+
+InterviewIQ generates original, unofficial questions. The selected profile guides the scenarios, follow-ups and a short coaching note in the report. Scores use the same rubric across companies. Adaptive learning continues to use recent scores for the format and technical role, so you can use earlier experience when preparing for a new employer. The company context fits into the existing Gemini requests.
+
+Find completed rounds by searching the company name in **History**. **Practice again** keeps the company and role. If a live Algorithms interview is unavailable, retry or explicitly switch to a general built-in set. Built-in questions have no company label.
 
 ### Voice and text
 

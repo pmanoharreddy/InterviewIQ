@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { companies } = require("../services/companyPractice");
 
 const interviewSchema = new mongoose.Schema(
     {
@@ -37,6 +38,8 @@ const interviewSchema = new mongoose.Schema(
         },
 
         totalQuestions: { type: Number, enum: [3, 5, 10] },
+        company: { type: String, enum: companies },
+        companyNote: { type: String, maxlength: 600 },
         adaptive: Boolean,
         focus: String,
         topicScores: {

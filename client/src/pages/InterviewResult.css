@@ -6,6 +6,8 @@
 .level-history { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; padding: 15px 0; border-bottom: 1px solid var(--line); }
 .level-history span { font: 13px/1.6 var(--mono); color: var(--accent-dark); }
 .topic-review { padding-bottom: 28px; }
+.company-note { margin-bottom: 32px; padding: 18px 22px; border-left: 3px solid var(--accent); background: var(--sheet); }
+.company-note h2 { font-size: 25px; margin-bottom: 8px; }
 .topic-review ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 0 38px; list-style: none; padding: 0; }
 .topic-review li { display: flex; gap: 12px; align-items: baseline; border-top: 1px solid var(--line); padding: 10px 0; }
 .topic-review .quiet { font-size: 14px; min-height: 30px; }

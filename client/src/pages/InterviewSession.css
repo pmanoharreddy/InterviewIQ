@@ -2,6 +2,8 @@
 .session-head, .answer-caption, .submit-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .session-head h1 { font: 400 clamp(30px, 4vw, 44px)/1.08 var(--serif); letter-spacing: -.05em; }
 .session-head p { color: var(--muted); margin-top: 6px; }
+.session-title p strong { color: var(--accent-dark); font-weight: 600; }
+.session-title p:has(strong) { line-height: 1.5; }
 .session-actions, .question-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 22px; }
 .read-question, .mic-control {
   display: inline-flex;

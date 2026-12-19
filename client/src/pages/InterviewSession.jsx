@@ -5,6 +5,7 @@ import InterviewMode from "../components/InterviewMode";
 import { useInterviewVoice } from "../useInterviewVoice";
 import { api, requestError } from "../config";
 import { questionHistory, settingsFor, titleFor } from "../interviews";
+import { practiceTarget } from "../companies";
 import { activeCode, interviewAnswer, interviewProblem } from "../coding/solution";
 import { nextBuiltInQuestion } from "../coding/interviewQuestions";
 import { canKeepDraft } from "../draftStorage";
@@ -203,7 +204,8 @@ export default function InterviewSession() {
       <div className="session-head">
         <div className="session-title">
           <h1>{titleFor(session)}</h1>
-          <p>{currentDifficulty} · {settings.experience}{settings.adaptive && " · Adaptive"}</p>
+          <p>{settings.company && <strong>{practiceTarget(settings)} · </strong>}
+            {currentDifficulty} · {settings.experience}{settings.adaptive && " · Adaptive"}</p>
         </div>
         <div className="session-actions">
           {!evaluationPending && <InterviewMode compact disabled={busy}
