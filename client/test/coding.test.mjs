@@ -121,12 +121,22 @@ test("an exception on one case preserves earlier results and runs the next input
   await assert.rejects(runCases("python", code, cases, controller.signal), { name: "AbortError" });
 });
 
-test("custom tests distinguish missing expectations and null, rejecting invalid input", () => {
+test("blank and malformed tests identify the field to fix before running", () => {
+  for (const input of [undefined, "", "   ", "[123"]) {
+    assert.throws(() => customCase({ input }), { field: "input", message: /JSON/ });
+  }
+  assert.throws(() => customCase({ input: "[]", expected: "True" }), {
+    field: "expected", message: /Expected output must be valid JSON/,
+  });
+});
+
+test("custom tests distinguish missing expectations and explicit null", () => {
   assert.equal(resultFor(customCase({ input: "42" }), { value: 42 }).passed, null);
-  assert.equal(resultFor(customCase({ expected: "null" }), { value: null }).passed, true);
-  assert.equal(resultFor(customCase({ expected: "[1,2]" }), { value: [2, 1] }).passed, false);
-  assert.equal(resultFor(customCase({ expected: '{"a":1,"b":2}' }), { value: { b: 2, a: 1 } }).passed, true);
-  assert.throws(() => customCase({ input: "[123" }), /valid JSON/);
+  const test = customCase({ input: "null", expected: "null" });
+  assert.equal(test.input, null);
+  assert.equal(resultFor(test, { value: null }).passed, true);
+  assert.equal(resultFor(customCase({ input: "[]", expected: "[1,2]" }), { value: [2, 1] }).passed, false);
+  assert.equal(resultFor(customCase({ input: "{}", expected: '{"a":1,"b":2}' }), { value: { b: 2, a: 1 } }).passed, true);
   assert.throws(() => resultFor({ expected: null }, { value: Infinity }), /finite/);
 });
 

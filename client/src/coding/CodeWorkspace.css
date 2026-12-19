@@ -21,10 +21,22 @@
 .code-tests { padding: 0 21px 22px; }
 .test-nav { border-bottom: 1px solid var(--line); font-size: 14px; gap: 20px; margin-bottom: 17px; }
 .test-nav button, .test-nav strong { border: 0; color: var(--muted); background: transparent; padding: 16px 0; }
-.test-nav button[aria-pressed=true], .test-nav strong { color: var(--ink); box-shadow: 0 2px 0 var(--accent); font-weight: 600; }
-.test-nav span { font-weight: 600; margin-left: auto; color: #336031; }
+.test-nav button[aria-pressed=true] { color: var(--ink); box-shadow: 0 2px 0 var(--accent); font-weight: 600; }
+.test-nav strong { color: var(--ink); font-size: 15px; }
+.test-nav span { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; margin-left: auto; color: #336031; }
 .test-nav span:empty { display: none; }
-.test-nav .has-failure, .run-error { color: var(--accent-dark); }
+.test-actions { display: flex; align-items: center; gap: 16px; }
+.test-actions button { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); padding: 10px 0; font-weight: 600; font-size: 13px; }
+.test-actions button:is(:hover,[aria-expanded="true"]) { text-decoration: underline; text-underline-offset: 3px; }
+.test-actions svg { font-size: 15px; }
+.test-nav .has-failure, .run-error, .input-issue { color: var(--accent-dark); }
+.test-nav:has(.test-actions) { row-gap: 0; }
+.test-nav:has(.test-actions) span:not(:empty) { padding-block: 8px; }
+.json-guide { font-size: 14px; line-height: 1.5; background: #eceee2; padding: 13px 16px; }
+.json-guide dl { margin: 8px 0; }
+.json-guide dl div { display: flex; gap: 4px 15px; flex-wrap: wrap; }
+.json-guide dt { min-width: 52px; color: var(--muted); }
+.json-guide dd { margin: 0; overflow-wrap: anywhere; font: 13px/1.65 var(--mono); }
 .case-choices { gap: 7px; }
 .case-choices button { border: 1px solid var(--line); border-radius: 3px; padding: 7px 10px; background: transparent; color: var(--muted); font-size: 13px; }
 .case-choices button[data-status="Passed"] { color: #335931; background: #ebefdf; }
@@ -35,21 +47,40 @@
 .case-data dt, .custom-case label, .run-logs { font: 500 13px var(--sans); color: var(--muted); }
 .case-data dd, .run-output, .run-error, .run-logs pre { font: 14px/1.6 var(--mono); margin: 6px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; max-height: 165px; overflow: auto; }
 .custom-case input { margin-top: 7px; background: var(--paper); border-radius: 3px; border: 1px solid #b0b3a4; width: 100%; padding: 11px; font: 14px var(--mono); color: var(--ink); }
-.run-error { background: #f9e7de; padding: 10px; margin-bottom: 14px; }
-.case-data + .run-error { margin: 15px 0 0; }
+.custom-case label { min-width: 0; }
+.custom-case input[aria-invalid=true] { border-color: var(--accent); }
+.input-issue { font-size: 14px; line-height: 1.45; margin-top: 12px; }
+.run-error { background: #f9e7de; padding: 10px; margin: 15px 0 0; }
 .run-logs, .run-output { margin-top: 16px; }
 .run-logs pre, .run-output { color: var(--ink); background: var(--paper); padding: 10px; }
+.coding-session .custom-case { grid-template-columns: minmax(0, 1.55fr) minmax(180px, 1fr); margin-top: 14px; }
+.coding-session .code-tools { padding: 10px 14px; }
+.coding-session .solution-editor .cm-editor { height: clamp(242px, 35vh, 400px); }
+.coding-session .editor-foot { padding: 8px 16px; }
+.coding-session .code-tests { padding: 0 17px 18px; }
+.coding-session .test-nav { margin-bottom: 14px; }
+.coding-session .test-nav strong { padding: 13px 0; }
 @media (max-width: 600px) {
   .code-tools { gap: 5px; padding: 10px; }
   .code-tools select, .code-tools button { font-size: 13px; padding: 9px 6px; }
   .code-run { min-width: 78px; }
-  .code-tools button { gap: 4px; }
+  .code-tools button { gap: 4px; min-height: 40px; }
   .code-tests { padding-inline: 13px; }
   .test-nav { gap: 0 14px; font-size: 13px; }
   .test-nav span { padding: 8px 0; }
   .case-data { grid-template-columns: 1fr 1fr; }
   .case-data div:first-child { grid-column: 1 / -1; }
   .editor-foot .run-shortcut { display: none; }
-  .custom-case { grid-template-columns: 1fr; }
+  .custom-case, .coding-session .custom-case { grid-template-columns: 1fr; }
   .custom-case input { font-size: 16px; }
+  .coding-session .code-tools { padding: 9px; }
+  .coding-session .solution-editor .cm-editor { height: clamp(235px, 34vh, 295px); }
+  .solution-editor .cm-editor .cm-scroller { font-size: 14px; line-height: 1.5; }
+  .solution-editor .cm-editor .cm-line { padding-inline: 8px; }
+  .solution-editor .cm-editor .cm-content { padding-block: 12px; }
+  .solution-editor .cm-editor .cm-gutters { padding-left: 4px; }
+  .coding-session .code-tests { padding: 0 13px 15px; }
+  .test-actions { gap: 12px; margin-left: auto; }
+  .test-actions button { min-height: 42px; }
+  .test-nav:has(.test-actions) span:not(:empty) { flex-basis: 100%; }
 }

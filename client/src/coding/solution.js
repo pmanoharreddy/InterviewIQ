@@ -25,14 +25,23 @@ export function interviewAnswer(session) {
 }
 
 export function customCase(draft) {
-  const parse = (value, label) => {
+  const invalid = (field, message) => {
+    const error = new Error(message);
+    error.field = field;
+    throw error;
+  };
+  if (!draft.input?.trim()) {
+    invalid("input", "Enter a JSON value for solve. To test null, type null.");
+  }
+  const parse = (value, field) => {
     try {
       return JSON.parse(value);
     } catch {
-      throw new Error(label + ' must be valid JSON. Try [1, 2, 3] or "hello".');
+      const label = field === "input" ? "Input" : "Expected output";
+      invalid(field, label + " must be valid JSON. Use double quotes for text and object keys.");
     }
   };
-  const input = draft.input?.trim() ? parse(draft.input, "Input") : null;
+  const input = parse(draft.input, "input");
   if (!draft.expected?.trim()) return { input };
-  return { input, expected: parse(draft.expected, "Expected output") };
+  return { input, expected: parse(draft.expected, "expected") };
 }

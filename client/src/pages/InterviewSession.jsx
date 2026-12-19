@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useOutletContext } from "react-router-dom";
+import { FiBookOpen, FiChevronDown, FiPause, FiRadio } from "react-icons/fi";
 import { api, requestError } from "../config";
 import { settingsFor, titleFor } from "../interviews";
 import { activeCode, interviewAnswer } from "../coding/solution";
-import { nextBuiltInQuestion } from "../coding/interviewQuestions";
+import { exampleForQuestion, nextBuiltInQuestion } from "../coding/interviewQuestions";
 import { canKeepDraft } from "../draftStorage";
 import "./InterviewSession.css";
 
@@ -15,6 +16,40 @@ const storageMessages = {
   memory: "Storage unavailable. Keep this page open.",
   conflict: "Another draft is saved in this browser. This one stays in this tab.",
 };
+
+function promptText(text) {
+  return text.split(/(`[^`\n]+`)/g).map((part, i) =>
+    i % 2 ? <code key={i}>{part.slice(1, -1)}</code> : part);
+}
+
+function submissionHint(includesCode, answer, followUp) {
+  if (includesCode) {
+    return answer.trim()
+      ? "Your code and explanation will be submitted together."
+      : "Your code is ready to submit. The explanation is optional.";
+  }
+  if (answer.trim()) return "Only your written answer will be submitted.";
+  return followUp
+    ? "Answer in words or revise your previous code."
+    : "Write code or an explanation to enable Submit.";
+}
+
+function CodingPrompt({ question, previous, builtIn }) {
+  return (
+    <>
+      <h2>{promptText(question)}</h2>
+      {previous ? (
+        <details className="original-question">
+          <summary><FiChevronDown aria-hidden="true" /> Original question</summary>
+          <p>{promptText(previous)}</p>
+        </details>
+      ) : (
+        <p className="solve-note">Return a value from <code>solve(data)</code>. Tests run locally.</p>
+      )}
+      {builtIn && <p className="built-in-note">Live questions were unavailable. This set skips follow-ups and requests feedback at the end.</p>}
+    </>
+  );
+}
 
 export default function InterviewSession() {
   const { state } = useLocation();
@@ -40,6 +75,7 @@ export default function InterviewSession() {
   const submission = interviewAnswer(session);
   const tooLong = submission.length > 12000;
   const canSubmit = evaluationPending || (submission.trim().length > 0 && !tooLong);
+  const includesCode = isCoding && submission !== answer;
 
   async function evaluate(turns, signal) {
     setStatus("Preparing feedback on your answers…");
@@ -109,13 +145,15 @@ export default function InterviewSession() {
   }
 
   return (
-    <main className={isCoding ? "session-paper coding-session" : "session-paper"}>
+    <main className={isCoding ? "session-paper coding-session wrap" : "session-paper"}>
       <div className="session-head">
         <div>
           <h1>{titleFor(session)}</h1>
           <p>{settings.difficulty} · {settings.experience}</p>
         </div>
-        <Link className="quiet" to="/dashboard">Pause &amp; exit</Link>
+        <Link className="quiet pause-session" to="/dashboard">
+          {isCoding && <FiPause aria-hidden="true" />} Pause &amp; exit
+        </Link>
       </div>
       <div className="progress-rule" aria-hidden="true">
         {Array.from({ length: settings.totalQuestions }, (_, index) => (
@@ -123,31 +161,34 @@ export default function InterviewSession() {
         ))}
       </div>
       <div className={isCoding ? "session-split" : undefined}>
-        <div aria-live="polite">
-          <p className="session-position">Question {questionNumber} of {settings.totalQuestions}{followUp && " · Follow-up"}{builtIn && " · Built-in"}</p>
-          <h2 ref={heading} tabIndex={-1}>{evaluationPending ? "Your answers are ready for review." : currentQuestion}</h2>
-          {isCoding && <div className="solution-guide">
-            <p>Write a function named <code>solve</code> that returns your answer. Supply one JSON value as input. For multiple arguments, use an array or object.</p>
-            {builtIn && <p>Live questions were unavailable. This set has no follow-ups. We’ll send your answers for feedback after the last question.</p>}
-            <p>Runs are local. {!builtIn && "Submitting sends your solution and explanation for feedback. "}Python supports a subset of the language.</p>
-            {followUp && <p>Your previous code is here for reference. Explain your reasoning or change the code to submit a revision.</p>}
-          </div>}
+        <div className="session-prompt" aria-live="polite" tabIndex={-1} ref={heading}>
+          <div className="question-meta">
+            <p className="session-position">Question {questionNumber} of {settings.totalQuestions}{followUp && " · Follow-up"}</p>
+            {isCoding && <span className="question-source">
+              {builtIn ? <><FiBookOpen aria-hidden="true" /> Built-in</> : <><FiRadio aria-hidden="true" /> Gemini</>}
+            </span>}
+          </div>
+          {isCoding
+            ? <CodingPrompt question={currentQuestion} previous={followUp && conversation.at(-1)?.question} builtIn={builtIn} />
+            : <h2>{evaluationPending ? "Your answers are ready for review." : currentQuestion}</h2>}
         </div>
-        {isCoding && <Suspense fallback={<p role="status">Opening the editor…</p>}>
+        {isCoding && <Suspense fallback={<p className="editor-opening" role="status">Opening the editor…</p>}>
           <CodeWorkspace key={`${conversation.length}-${externalRevision}`} draft={coding} disabled={busy}
+            example={builtIn ? exampleForQuestion(currentQuestion) : undefined}
             onChange={next => saveDraft({ ...session, coding: next })} />
         </Suspense>}
-      </div>
-      <form onSubmit={submit}>
         {!evaluationPending && (
-          <>
+          <div className="session-writing">
             <div className="answer-caption">
-              <label htmlFor="interview-answer">{isCoding ? "Explain your approach" : "Your answer"}</label>
-              <span>{isCoding ? submission.length + " / 12000 characters" : (answer.trim() ? answer.trim().split(/\s+/).length : 0) + " words"}</span>
+              <label htmlFor="interview-answer">{isCoding ? (followUp ? "Answer the follow-up" : "Explain your approach") : "Your answer"}</label>
+              <span>{isCoding ? "Total " + submission.length.toLocaleString() + " / 12,000" : (answer.trim() ? answer.trim().split(/\s+/).length : 0) + " words"}</span>
             </div>
-            <textarea id="interview-answer" rows={isCoding ? 4 : 8} maxLength={12000}
+            <textarea id="interview-answer" form="session-response" rows={isCoding ? 4 : 8} maxLength={12000}
+              aria-describedby={isCoding || tooLong ? "submission-help" : undefined}
               readOnly={busy} value={answer}
-              placeholder={isCoding ? "Explain your choices, edge cases, or complexity. You can also submit pseudocode here." : "Take a moment to think, then write your answer…"}
+              placeholder={!isCoding ? "Take a moment to think, then write your answer…" : followUp
+                ? "Respond to the follow-up in your own words…"
+                : "Describe your logic, important edge cases and time complexity…"}
               onChange={event => saveDraft({ ...session, answer: event.target.value })}
               onKeyDown={event => {
                 if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
@@ -155,9 +196,17 @@ export default function InterviewSession() {
                   event.currentTarget.form.requestSubmit();
                 }
               }} />
-          </>
+            {tooLong ? (
+              <p className="error" id="submission-help" role="alert">
+                {isCoding ? "Shorten the combined code and explanation to 12,000 characters." : "Shorten the answer to 12,000 characters."}
+              </p>
+            ) : isCoding && (
+              <p className="submission-help" id="submission-help">{submissionHint(includesCode, answer, followUp)}</p>
+            )}
+          </div>
         )}
-        {tooLong && <p role="alert" className="error">Shorten the combined code and explanation to 12,000 characters.</p>}
+      </div>
+      <form id="session-response" onSubmit={submit}>
         {error && <p role="alert" className="error">{error}</p>}
         <div className="submit-row">
           <div className="save-options">

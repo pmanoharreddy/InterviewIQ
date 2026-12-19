@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { FiPlay, FiRotateCcw, FiSquare } from "react-icons/fi";
+import { FiCheckCircle, FiHelpCircle, FiPlay, FiRotateCcw, FiSquare, FiXCircle } from "react-icons/fi";
 import CodeEditor from "./CodeEditor";
 import { activeCode, customCase, languages, starter } from "./solution";
 import { runCases } from "./run";
@@ -30,12 +30,14 @@ function Cases({ tests, results, selected, onSelect }) {
   );
 }
 
-function TestField({ label, value, placeholder, onChange, onRun, disabled }) {
+function TestField({ name, label, value, placeholder, onChange, onRun, disabled, issue, inputRef }) {
+  const invalid = issue?.field === name;
   return (
     <label>{label}
       <input type="text" value={value ?? ""} onChange={event => onChange(event.target.value)}
+        ref={inputRef} aria-invalid={invalid} aria-describedby={invalid ? "test-input-error" : undefined}
         onKeyDown={event => {
-          if (event.key === "Enter") {
+          if (event.key === "Enter" && !event.nativeEvent.isComposing) {
             event.preventDefault();
             onRun();
           }
@@ -44,11 +46,15 @@ function TestField({ label, value, placeholder, onChange, onRun, disabled }) {
   );
 }
 
-export default function CodeWorkspace({ problem, draft, onChange, disabled = false }) {
+export default function CodeWorkspace({ problem, example, draft, onChange, disabled = false }) {
   const [custom, setCustom] = useState(!problem);
   const [selected, setSelected] = useState(0);
   const [results, setResults] = useState(null);
   const [error, setError] = useState("");
+  const [issue, setIssue] = useState(null);
+  const [showHelp, setShowHelp] = useState(false);
+  const inputRef = useRef(null);
+  const expectedRef = useRef(null);
   const [runStatus, setRunStatus] = useState("");
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetTick, setResetTick] = useState(0);
@@ -65,6 +71,7 @@ export default function CodeWorkspace({ problem, draft, onChange, disabled = fal
   function clearResults() {
     setResults(null);
     setError("");
+    setIssue(null);
     setConfirmReset(false);
   }
 
@@ -82,12 +89,21 @@ export default function CodeWorkspace({ problem, draft, onChange, disabled = fal
 
   async function run() {
     if (locked || request.current || overLimit || !code.trim()) return;
+    clearResults();
+    let cases = problem?.cases;
+    if (custom) {
+      try {
+        cases = [customCase(draft)];
+      } catch (err) {
+        setIssue(err);
+        (err.field === "expected" ? expectedRef : inputRef).current?.focus();
+        return;
+      }
+    }
     const controller = new AbortController();
     request.current = controller;
-    clearResults();
     setRunStatus(language === "python" ? "Loading Python…" : "Running…");
     try {
-      const cases = custom ? [customCase(draft)] : problem.cases;
       const data = await runCases(language, code, cases, controller.signal, () => setRunStatus("Running…"));
       if (controller.signal.aborted) return;
       setResults(data);
@@ -145,23 +161,51 @@ export default function CodeWorkspace({ problem, draft, onChange, disabled = fal
             onClick={() => { if (custom) { clearResults(); setSelected(0); setCustom(false); } }}>Test cases</button>}
           {problem ? <button type="button" disabled={locked} aria-pressed={custom}
             onClick={() => { if (!custom) { clearResults(); setSelected(0); setCustom(true); } }}>Custom input</button>
-            : <strong>Custom input</strong>}
-          <span role="status" className={results?.some(test => test.passed === false) ? "has-failure" : ""}>{status}</span>
+            : <strong>Test your code</strong>}
+          {custom && (
+            <div className="test-actions">
+              {example && !draft.input?.trim() && !draft.expected?.trim() && (
+                <button type="button" disabled={locked} onClick={() => {
+                  update({ input: JSON.stringify(example.input), expected: JSON.stringify(example.expected) });
+                  inputRef.current?.focus();
+                }}>Use example</button>
+              )}
+              <button type="button" aria-expanded={showHelp} aria-controls="json-guide"
+                onClick={() => setShowHelp(!showHelp)}><FiHelpCircle aria-hidden="true" /> JSON guide</button>
+            </div>
+          )}
+          <span role="status" className={results?.some(test => test.passed === false) ? "has-failure" : ""}>
+            {custom && result?.passed === true && <FiCheckCircle aria-hidden="true" />}
+            {custom && result?.passed === false && <FiXCircle aria-hidden="true" />}
+            {status}
+          </span>
         </div>
-        {error && <pre role="alert" className="run-error">{error}</pre>}
         {custom ? (
           <>
+            <div className="json-guide" id="json-guide" hidden={!showHelp}>
+              <p>Pass one JSON value to <code>solve</code>. Match the question’s input type and key names.</p>
+              <dl>
+                <div><dt>Object</dt><dd>{'{"numbers":[2,7],"target":9}'}</dd></div>
+                <div><dt>Array</dt><dd>[2,7,11,15]</dd></div>
+                <div><dt>Text</dt><dd>&quot;hello&quot;</dd></div>
+              </dl>
+              <p>Return your result from <code>solve</code>. Leave the expected output blank to see the result without comparing it.</p>
+            </div>
             <div className="custom-case">
-              <TestField label="Input · JSON" value={draft.input} disabled={locked} placeholder="Blank sends null"
+              <TestField name="input" inputRef={inputRef} issue={issue}
+                label="Input · JSON" value={draft.input} disabled={locked} placeholder="Enter a JSON value"
                 onChange={input => update({ input })} onRun={run} />
-              <TestField label="Expected · optional JSON" value={draft.expected} disabled={locked} placeholder="Skip comparison"
+              <TestField name="expected" inputRef={expectedRef} issue={issue}
+                label="Expected output · optional" value={draft.expected} disabled={locked} placeholder="Compare with…"
                 onChange={expected => update({ expected })} onRun={run} />
             </div>
+            {issue && <p id="test-input-error" role="alert" className="input-issue">{issue.message}</p>}
             {result && <pre className="run-output">Returned  {result.output}</pre>}
           </>
         ) : (
           <Cases tests={problem.cases} results={results} selected={selected} onSelect={setSelected} />
         )}
+        {error && <pre role="alert" className="run-error">{error}</pre>}
         {result?.error && <pre role="alert" className="run-error">Case {selected + 1} · {result.error}</pre>}
         {result?.logs && <div className="run-logs">Console<pre>{result.logs}</pre></div>}
       </div>

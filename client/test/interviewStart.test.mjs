@@ -1,7 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { requestError, serviceUnavailable } from "../src/config.js";
-import { builtInInterview, nextBuiltInQuestion } from "../src/coding/interviewQuestions.js";
+import { builtInInterview, exampleForQuestion, nextBuiltInQuestion } from "../src/coding/interviewQuestions.js";
+import { customCase } from "../src/coding/solution.js";
+
+test("each built-in question has an editable JSON example that survives reloading", () => {
+  for (const difficulty of ["Easy", "Medium", "Hard"]) {
+    const { builtInQuestions } = builtInInterview({ difficulty, totalQuestions: 10 });
+    for (const question of JSON.parse(JSON.stringify(builtInQuestions))) {
+      const example = exampleForQuestion(question);
+      assert.ok(example, question);
+      const input = JSON.stringify(example.input);
+      const expected = JSON.stringify(example.expected);
+      assert.deepEqual(customCase({ input, expected }), example);
+    }
+  }
+  assert.equal(exampleForQuestion("Unknown saved prompt"), undefined);
+});
 
 test("a server response takes priority over a network error label", () => {
   const error = { code: "ERR_NETWORK", response: { status: 503, data: { message: "Try in a minute." } } };
