@@ -1,6 +1,6 @@
-.report { max-width: 990px; margin-block: 30px 65px; overflow-wrap: anywhere; }
+.report { max-width: 990px; margin-block: 16px 48px; overflow-wrap: anywhere; }
 .report-nav { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-block: 22px; }
-.report h2 { font: 400 clamp(25px, 2.6vw, 33px)/1.15 var(--serif); letter-spacing: -.04em; margin-bottom: 15px; }
+.report h2 { font: 450 var(--section-title)/1.15 var(--serif); letter-spacing: -.036em; margin-bottom: 12px; }
 .report header { align-items: center; }
 .report header p { margin-top: 10px; }
 .level-history { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; padding: 15px 0; border-bottom: 1px solid var(--line); }
@@ -17,7 +17,7 @@
 .overall { font-size: 15px; color: var(--muted); }
 .overall span { display: block; font: 13px var(--mono); }
 .overall strong { font: 400 55px/1.15 var(--serif); color: var(--accent); }
-.score-breakdown, .report-notes { display: grid; grid-template-columns: 1.3fr 1fr; gap: 7%; padding-block: 34px; }
+.score-breakdown, .report-notes { display: grid; grid-template-columns: 1.3fr 1fr; gap: 6%; padding-block: var(--section-gap); }
 .score-breakdown dl { margin: 0; }
 .score-breakdown dl div { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-bottom: 17px; font-size: 15px; }
 .score-breakdown dd { margin: 0; font-weight: 600; }

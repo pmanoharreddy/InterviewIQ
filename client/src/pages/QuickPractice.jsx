@@ -78,7 +78,7 @@ export default function QuickPractice() {
               <>
                 <h3>Think it through</h3>
                 <p>{item.hint}</p>
-                <p>Write a first draft, then compare it with a worked example and revise it here.</p>
+                <p>Write a draft to see a sample answer and checklist.</p>
                 <button className="quiet" onClick={() => move(1)}>Try another question →</button>
               </>
             )}

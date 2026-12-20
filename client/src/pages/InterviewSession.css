@@ -1,4 +1,4 @@
-.session-paper:not(.coding-session) { width: min(850px, calc(100% - 42px)); margin: clamp(25px, 5vw, 60px) auto 64px; }
+.session-paper:not(.coding-session) { width: min(850px, calc(100% - 42px)); margin: var(--page-top) auto 48px; }
 .session-head, .answer-caption, .submit-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .session-head h1 { font: 400 clamp(30px, 4vw, 44px)/1.08 var(--serif); letter-spacing: -.05em; }
 .session-head p { color: var(--muted); margin-top: 6px; }
@@ -26,11 +26,11 @@
 .voice-hint { font-size: 14px; line-height: 1.5; color: var(--muted); }
 .session-writing > .voice-hint { margin-bottom: 16px; }
 .dictation .voice-hint { flex: 1 1 230px; max-width: 55ch; }
-.progress-rule { display: flex; gap: 6px; margin: 24px 0 30px; }
+.progress-rule { display: flex; gap: 6px; margin: 18px 0 24px; }
 .progress-rule span { flex: 1; height: 4px; background: var(--line); }
 .progress-rule .filled { background: var(--accent); }
 .session-position { color: var(--accent); font: 600 13px var(--mono); text-transform: uppercase; letter-spacing: .055em; }
-.session-paper h2 { font: 400 clamp(24px, 2.5vw, 32px)/1.34 var(--serif); letter-spacing: -.024em; margin: 13px 0 28px; outline: none; }
+.session-paper h2 { font: 450 var(--section-title)/1.3 var(--serif); letter-spacing: -.024em; margin: 11px 0 21px; outline: none; }
 .session-paper h2, .previous-answers :is(h3,p) { overflow-wrap: anywhere; white-space: pre-wrap; }
 .answer-caption { font-weight: 600; margin-bottom: 9px; }
 .answer-caption span, .submit-row span { color: var(--muted); font-size: 14px; font-weight: 400; }

@@ -43,13 +43,11 @@ export default function LearningPlan({ profiles }) {
         </div>
         <h2 id="learning-title" aria-live="polite">{focus}</h2>
         <p>
-          {count === 1
-            ? <>Your first score here was {score}/100. </>
-            : <>Your lowest average was {score}/100 across {count} recent interviews. </>}
-          Try three questions that adapt to your answers.
+          {count === 1 ? "You scored " + score + "/100." : "You averaged " + score + "/100 across " + count + " interviews."}
+          {" "}Try three questions focused on this skill.
         </p>
         <Link className="ink-link" to="/interview" state={{ settings, focusPreview: focus }}>
-          Practice my weak areas <span aria-hidden="true">→</span>
+          Practice this skill <span aria-hidden="true">→</span>
         </Link>
       </div>
       <div className="learning-breakdown">
@@ -60,7 +58,7 @@ export default function LearningPlan({ profiles }) {
           {(expanded ? skills : skills.slice(0, 5)).map(skill =>
             <SkillRow key={skill.name} skill={skill} focus={skill.name === focus} />)}
         </ul>
-        <p>Change compares the last two scores for each skill. A dash means it was scored once.</p>
+        <p>Change shows the difference between your last two scores.</p>
         {skills.length > 5 && (
           <button type="button" className="quiet" aria-expanded={expanded} aria-controls="learning-skills"
             onClick={() => setExpanded(!expanded)}>

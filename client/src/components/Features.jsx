@@ -3,10 +3,10 @@ import { questions } from "../practiceQuestions";
 import "./Features.css";
 
 const formats = [
-  ["Technical", "Choose a role and an optional target company to practice debugging and design decisions."],
-  ["Algorithms", "Explain your approach to a data structures problem and weigh the trade-offs."],
-  ["Behavioral", "Practice telling a specific story about teamwork, conflict, or a difficult decision."],
-  ["Resume", "Bring a PDF of your resume and field questions about the work you’ve actually done."],
+  ["Technical", "Debug a problem or explain a design decision for your target role."],
+  ["Algorithms", "Write code, test it and explain the trade-offs."],
+  ["Behavioral", "Tell a story about teamwork, conflict or a difficult decision."],
+  ["Resume", "Walk through a project and explain what you contributed."],
 ];
 
 export default function Features() {

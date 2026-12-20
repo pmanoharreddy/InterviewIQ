@@ -1,27 +1,68 @@
 import { useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { api } from "../config";
-import { dateFor, settingsFor, titleFor } from "../interviews";
+import { FiArrowUpRight, FiCode } from "react-icons/fi";
+import { dateFor, formats, settingsFor, titleFor } from "../interviews";
 import InterviewList from "../components/InterviewList";
 import ResumeDraft from "../components/ResumeDraft";
 import LearningPlan from "../components/LearningPlan";
 import "./Dashboard.css";
 
 function Progress({ recent }) {
+  const scores = recent.slice().reverse();
+  // Each link takes up a full column, with the point at its center.
+  const points = scores.map(({ overallScore }, i) =>
+    ((i + 0.5) * 100 / scores.length) + "," + (100 - overallScore)).join(" ");
   return (
     <figure className="journal-chart">
-      <figcaption>Recent scores <span>out of 100</span></figcaption>
-      <div className="score-bars">
-        {recent.slice().reverse().map(interview => (
-          <Link key={interview._id} to={`/history/${interview._id}`}
-            aria-label={`${titleFor(interview)}, ${dateFor(interview.createdAt)}, score ${interview.overallScore}`}>
-            <strong>{interview.overallScore}</strong>
-            <span style={{ height: interview.overallScore + "%" }} />
-            <time>{new Date(interview.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time>
-          </Link>
-        ))}
+      <figcaption>Recent scores <span>Last {scores.length} interviews</span></figcaption>
+      <div className="score-plot">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+        </svg>
+        {scores.map(interview => {
+          const { _id, overallScore, createdAt } = interview;
+          const label = titleFor(interview) + ", " + dateFor(createdAt) + ", " + overallScore + " out of 100";
+          return (
+            <Link key={_id} to={"/history/" + _id} title={label} aria-label={label}>
+              <strong style={{ bottom: overallScore + "%" }}>{overallScore}</strong>
+              <time dateTime={createdAt}>{new Date(createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time>
+            </Link>
+          );
+        })}
       </div>
     </figure>
+  );
+}
+
+function ScoreSummary({ stats, recent }) {
+  const latest = recent[0];
+  const change = recent.length > 1 ? latest.overallScore - recent[1].overallScore : null;
+  return (
+    <div className="journal-overview">
+      <section className="journal-score" aria-label="Interview statistics">
+        <Link to={"/history/" + latest._id}>
+          Latest score <FiArrowUpRight aria-hidden="true" />
+        </Link>
+        <div className="latest-score">
+          <strong>{stats.latestScore}</strong><span>/ 100</span>
+          {change !== null && <small>{change === 0 ? "Same as last time" :
+            `${change > 0 ? "+" : ""}${change} ${Math.abs(change) === 1 ? "point" : "points"} since last time`}</small>}
+        </div>
+        <dl className="statistics">
+          <div><dt>Interviews</dt><dd>{stats.totalInterviews}</dd></div>
+          <div><dt>Average</dt><dd>{stats.averageScore}</dd></div>
+          <div><dt>Personal best</dt><dd>{stats.highestScore}</dd></div>
+        </dl>
+      </section>
+      {recent.length > 1 ? <Progress recent={recent} /> : (
+        <div className="first-score">
+          <h2>Your first report</h2>
+          <p>{titleFor(latest)} · {dateFor(latest.createdAt)}</p>
+          <Link to={"/history/" + latest._id} className="quiet">Review your answers →</Link>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -54,7 +95,7 @@ export default function Dashboard() {
       <div className="spread-heading">
         <h1>Practice journal</h1>
         <div className="journal-actions">
-          <Link to="/coding" className="quiet">Coding practice</Link>
+          <Link to="/coding" className="journal-code"><FiCode aria-hidden="true" /> Coding practice</Link>
           <Link to="/interview" className="ink-link">New interview <span aria-hidden="true">→</span></Link>
         </div>
       </div>
@@ -65,23 +106,15 @@ export default function Dashboard() {
       </div>}
       {stats && (latest ? (
         <>
-          <dl className="statistics">
-            <div><dt>Interviews</dt><dd>{stats.totalInterviews}</dd></div>
-            <div><dt>Average score</dt><dd>{stats.averageScore}</dd></div>
-            <div><dt>Personal best</dt><dd>{stats.highestScore}</dd></div>
-            <div><dt>Latest score</dt><dd>{stats.latestScore}</dd></div>
-          </dl>
+          <ScoreSummary stats={stats} recent={recent} />
           <LearningPlan profiles={dashboard.learning} />
-          <div className="journal-insight">
-            <section>
-              <h2>For your next interview</h2>
-              <p>{latest.improvements?.[0] || "Revisit your last answers and try a more specific example."}</p>
-              <Link to="/interview" state={{ settings: settingsFor(latest) }} className="quiet">
-                Repeat last setup →
-              </Link>
-            </section>
-            <Progress recent={recent} />
-          </div>
+          <aside className="journal-insight">
+            <div>
+              <strong>From your last interview</strong>
+              <p>{latest.improvements?.[0] || "Review your answers and try a more specific example."}</p>
+            </div>
+            <Link to="/interview" state={{ settings: settingsFor(latest) }} className="quiet">Repeat last setup →</Link>
+          </aside>
           <section>
             <div className="list-heading">
               <h2>Recent interviews</h2>
@@ -91,15 +124,20 @@ export default function Dashboard() {
           </section>
         </>
       ) : (
-        <div className="first-interview">
-          <h2>{draft ? "Finish your first interview" : "Start with three questions"}</h2>
-          <p>{draft ? "Resume the interview above to get your first score and feedback."
-            : "Completed interviews appear here with your scores, answers and feedback."}</p>
-          {!draft && <>
-            <Link to="/interview" state={{ settings: { totalQuestions: 3 } }} className="quiet">Set up a short interview →</Link>
-            <p>Choose adaptive learning to let the questions adjust to your answers. Your first report will show which skills to practice next.</p>
-          </>}
-        </div>
+        draft ? <p className="journal-status">Finish your interview to see your first score and feedback here.</p> :
+          <section className="first-session">
+            <div>
+              <h2>Start with three questions</h2>
+              <p>Pick a format for a short interview. Your scores and feedback will appear here.</p>
+            </div>
+            <div>
+              {Object.entries(formats).map(([interviewType, label]) => (
+                <Link key={interviewType} to="/interview" state={{ settings: { interviewType, totalQuestions: 3 } }}>
+                  {label} <FiArrowUpRight aria-hidden="true" />
+                </Link>
+              ))}
+            </div>
+          </section>
       ))}
       <div className="account-row">
         <span>{user.email}</span>

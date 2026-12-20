@@ -17,10 +17,10 @@ const roles = [
 const experienceLevels = ["Fresher", "0-2 Years", "2-5 Years", "5+ Years"];
 const difficultyLevels = ["Easy", "Medium", "Hard"];
 const descriptions = {
-  Technical: "Explain design choices, debug problems and discuss trade-offs in your role.",
-  HR: "Use real stories to show how you work with people and make decisions.",
-  DSA: "Run Java, JavaScript or Python in the editor. Try sample tests, add your own inputs and explain your approach.",
-  Resume: "Answer questions about your projects, decisions and contributions.",
+  Technical: "Explain design choices and debug problems specific to your role.",
+  HR: "Share examples of how you work with others and make decisions.",
+  DSA: "Solve and test problems in Java, JavaScript or Python.",
+  Resume: "Discuss your projects and what you contributed.",
 };
 
 export default function Interview() {
@@ -137,8 +137,9 @@ export default function Interview() {
               </label>
             ))}
           </div>
-          <p className="format-hint">{descriptions[settings.interviewType]}</p>
-          {settings.interviewType === "DSA" && <Link className="quiet coding-link" to="/coding">Practice with built-in tests →</Link>}
+          <p className="format-hint">{descriptions[settings.interviewType]}
+            {settings.interviewType === "DSA" && <Link className="quiet" to="/coding">Try the editor →</Link>}
+          </p>
           <div className={technical || profile ? "target-fields" : undefined}>
             <div>
               <label className="field-label" htmlFor="company">Target company</label>
@@ -175,9 +176,9 @@ export default function Interview() {
             </label>
             <p id="adaptive-hint">
               {settings.adaptive && suggestedFocus
-                ? <>Your suggested focus is <strong>{suggestedFocus}</strong>. </>
-                : "Use your recent scores to choose a focus. "}
-              Each new question can get easier or harder based on your last answer.
+                ? <>Focus on <strong>{suggestedFocus}</strong>. </>
+                : "Use recent scores to choose a focus. "}
+              Difficulty adjusts as you answer.
               {settings.adaptive && settings.interviewType === "DSA" && " Built-in questions stay at your starting level."}
             </p>
           </div>
@@ -194,9 +195,9 @@ export default function Interview() {
               </label>
             ))}
           </fieldset>
-          <p>Each question can have one follow-up. {settings.interviewType === "Resume"
+          <p>Up to one follow-up per question. {settings.interviewType === "Resume"
             ? "Resume drafts stay in this tab only."
-            : "Drafts stay in this tab unless you choose to keep one in this browser."}</p>
+            : "Drafts stay in this tab unless you save them to this browser."}</p>
           {draft && (
             <label className="replace-draft">
               <input type="checkbox" required checked={replaceDraft} disabled={loading}

@@ -83,7 +83,7 @@ export default function ResumeInput({ text, onChange }) {
       <label className="field-label" htmlFor="resume">Resume PDF</label>
       <input id="resume" ref={input} type="file" accept=".pdf,application/pdf" aria-describedby="resume-help"
         onChange={event => choose(event.target.files[0])} />
-      <p id="resume-help">Choose a PDF up to 5 MB or paste your resume below. Scanned pages use English text recognition in this browser.</p>
+      <p id="resume-help">Upload a PDF up to 5 MB or paste text below. Your browser reads scanned pages in English.</p>
       <div role="status">{progress || notice}</div>
       {progress && <button type="button" className="quiet" onClick={() => keepText()}>
         {text.trim() ? "Cancel replacement" : "Stop and paste text"}
@@ -102,7 +102,7 @@ export default function ResumeInput({ text, onChange }) {
           onChange(event.target.value);
         }} />
       {length > 20000 && <p className="error" role="alert">Shorten the text to 20,000 characters before starting.</p>}
-      <p id="resume-privacy">Only the text above goes to Gemini when you start. Remove any contact details you want to keep private.</p>
+      <p id="resume-privacy">Only this text goes to Gemini when you start. Remove any private contact details first.</p>
     </div>
   );
 }

@@ -5,7 +5,7 @@ import "./InterviewMode.css";
 export default function InterviewMode({ mode, onChange, disabled, compact = false }) {
   const { playback, dictation } = voiceSupport(window);
   const available = playback || dictation;
-  let hint = "Read the questions and type your answers.";
+  let hint = "Type your answers at your own pace.";
   if (!available) hint = "Voice is unavailable in this browser. You can continue with text.";
   else if (!dictation) hint = "Voice reads questions aloud here. For answers, type or use your keyboard’s microphone.";
   else if (mode === "voice") hint = playback

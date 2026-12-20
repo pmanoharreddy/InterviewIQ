@@ -1,6 +1,5 @@
 .interview-mode { border: 0; padding: 0; margin: 0; min-width: 0; }
-.setup-length .interview-mode { margin-bottom: 25px; }
-.setup-length .interview-mode legend { padding-bottom: 15px; }
+.setup-length .interview-mode { margin-bottom: 19px; }
 .mode-options {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -1,5 +1,5 @@
 .interview-list { list-style: none; padding: 0; }
-.interview-list a { display: grid; align-items: center; grid-template-columns: 1fr 125px 90px 24px; gap: 22px; padding: 19px 12px; text-decoration: none; border-bottom: 1px solid var(--line); }
+.interview-list a { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) 125px 90px 24px; gap: 22px; padding: 15px 10px; text-decoration: none; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .interview-list a:hover { background: #eeeee4; }
 .interview-list strong { font: 500 22px/1.15 var(--serif); letter-spacing: -.03em; }
 .interview-list p, .interview-list time, .row-score small { font: 14px/1.45 var(--sans); color: var(--muted); }

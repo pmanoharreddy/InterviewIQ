@@ -1,15 +1,17 @@
-.setup { padding-block: 50px; }
-.setup form { display: grid; grid-template-columns: 1.65fr 1fr; align-items: start; gap: clamp(40px, 7vw, 110px); margin-top: 40px; }
+.setup { padding-block: var(--page-top) 44px; }
+.setup form { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(285px, 1fr); align-items: start; gap: clamp(26px, 5vw, 72px); margin-top: var(--section-gap); }
 .setup fieldset { padding: 0; border: 0; margin: 0; min-width: 0; }
-.setup legend { font: 400 clamp(24px, 2.3vw, 34px)/1.15 var(--serif); letter-spacing: -.04em; padding: 0 0 24px; }
+.setup legend { font: 450 var(--section-title)/1.16 var(--serif); letter-spacing: -.036em; padding: 0 0 16px; }
+.setup-length legend { font-size: 23px; padding-bottom: 12px; }
 .format-choice, .setup-pair, .target-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
 .setup label:has(input) { display: flex; align-items: center; gap: 12px; cursor: pointer; }
 .setup input:is([type="radio"], [type="checkbox"]) { margin: 0; width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; }
-.format-choice label { padding: 20px 16px; border: 1px solid var(--line); background: var(--sheet); font-weight: 600; }
+.format-choice label { padding: 14px 16px; border: 1px solid var(--line); background: var(--sheet); font-weight: 600; border-radius: 3px; }
+.format-choice label:has(input:enabled):hover { border-color: var(--accent); }
 .format-choice label:has(:checked) { border-color: var(--accent); color: var(--accent); background: #f5e9dc; }
 .format-hint, .resume-input p, .setup-length p { color: var(--muted); font-size: 15px; line-height: 1.55; }
-.format-hint { margin: 15px 0 30px; }
-.setup .coding-link { margin: -18px 0 15px; }
+.format-hint { margin: 10px 0 20px; }
+.format-hint .quiet { margin-left: 6px; padding: 0; font-size: 14px; }
 .company-preview { margin-top: 16px; padding: 14px 18px; background: #e8eadf; border-left: 3px solid var(--accent); }
 .company-preview > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; }
 .company-preview strong { font-size: 15px; }
@@ -17,14 +19,16 @@
 .company-preview p { font-size: 15px; line-height: 1.5; margin: 6px 0; }
 .company-preview small { display: block; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .setup .resume-input { margin-top: 20px; }
-.setup-pair { margin-top: 24px; }
-.adaptive-option { margin-top: 24px; padding-block: 19px; border-top: 1px solid var(--line); }
+.setup-pair { margin-top: 18px; }
+.adaptive-option { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
 .adaptive-option label { font-weight: 600; }
 .adaptive-option p { margin: 7px 0 0 30px; color: var(--muted); font-size: 15px; line-height: 1.55; max-width: 60ch; }
 .adaptive-option strong { color: var(--accent-dark); }
-.setup-length { padding: clamp(24px, 3vw, 40px); background: var(--sheet); border: 1px solid var(--line); border-top: 4px solid var(--accent); }
-.length-options label { padding: 13px 0; border-top: 1px solid var(--line); }
-.setup-length > p, .replace-draft { margin: 18px 0; }
+.setup-length { padding: clamp(18px, 2.3vw, 28px); background: var(--sheet); border: 1px solid var(--line); border-top: 4px solid var(--accent); }
+.length-options label { padding: 11px 0; min-height: 44px; border-top: 1px solid var(--line); }
+.length-options label:has(:checked) { color: var(--accent-dark); font-weight: 600; }
+.setup-length > p, .replace-draft { margin: 14px 0; }
+.setup-length p { font-size: 14px; }
 .setup-length p.error { color: #972f19; }
 .setup-length .ink-link { width: 100%; }
 .resume-input input { max-width: 100%; margin-bottom: 8px; }
@@ -40,13 +44,14 @@
 .resume-strip p { margin-top: 4px; color: var(--muted); font-size: 14px; line-height: 1.5; }
 .draft-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; font-size: 15px; line-height: 1.5; }
 @media (max-width: 760px) {
-  .setup { padding-block: 30px; }
-  .setup form { grid-template-columns: minmax(0, 1fr); gap: 28px; margin-top: 25px; }
+  .setup form { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .format-choice { gap: 9px; }
+  .setup .format-choice label { gap: 7px; }
   .format-choice label { padding: 15px 10px; font-size: 15px; }
 }
 @media (max-width: 540px), (min-width: 761px) and (max-width: 1010px) {
   .target-fields { grid-template-columns: 1fr; }
 }
-@media (max-width: 385px) {
+@media (max-width: 365px) {
   .setup-pair, .format-choice { grid-template-columns: 1fr; }
 }

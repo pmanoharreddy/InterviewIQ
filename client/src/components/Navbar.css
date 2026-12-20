@@ -1,5 +1,5 @@
 .masthead { border-bottom: 1px solid var(--line); }
-.masthead-inner { min-height: 80px; display: flex; align-items: center; gap: 42px; }
+.masthead-inner { min-height: 72px; display: flex; align-items: center; gap: 32px; }
 .masthead-links { display: flex; gap: 30px; margin-left: auto; }
 .masthead-links a, .sign-in-link { font-size: 15px; text-decoration: none; }
 .masthead-links a:hover, .sign-in-link:hover { text-decoration: underline; text-underline-offset: 4px; }

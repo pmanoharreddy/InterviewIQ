@@ -1,17 +1,15 @@
 .learning-plan {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.48fr);
-  gap: clamp(22px, 5vw, 72px);
-  padding-block: 30px;
-  margin-bottom: 30px;
-  border-block: 1px solid var(--line);
+  gap: clamp(22px, 4vw, 50px);
+  margin-bottom: 22px;
 }
 .learning-format { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 18px; }
 .learning-format > span { color: var(--accent); font: 600 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .06em; }
 .learning-format strong { font-size: 14px; font-weight: 500; color: var(--muted); }
 .learning-format select { width: auto; padding: 6px 10px; font-size: 14px; }
-.learning-prompt h2 { margin-top: 16px; }
-.learning-prompt p { margin: 12px 0 20px; line-height: 1.55; max-width: 44ch; color: var(--muted); }
+.learning-prompt h2 { margin-top: 12px; overflow-wrap: anywhere; }
+.learning-prompt p { margin: 8px 0 16px; font-size: 15px; line-height: 1.5; max-width: 44ch; color: var(--muted); }
 .learning-prompt .ink-link { font-size: 15px; }
 .learning-breakdown ul { list-style: none; padding: 0; }
 .learning-labels, .learning-breakdown li {
@@ -23,7 +21,7 @@
 }
 .learning-labels { font-size: 13px; padding-bottom: 9px; color: var(--muted); border-bottom: 1px solid var(--ink); }
 .learning-labels span:first-child { grid-column: span 2; }
-.learning-breakdown li { padding-block: 10px; border-bottom: 1px solid var(--line); font-size: 15px; }
+.learning-breakdown li { padding-block: 8px; border-bottom: 1px solid var(--line); font-size: 15px; overflow-wrap: anywhere; }
 .learning-breakdown small { margin-left: 9px; color: var(--muted); white-space: nowrap; }
 .learning-breakdown span:first-child { text-align: left; }
 .learning-track { height: 5px; background: #e1e3d8; }
@@ -33,6 +31,7 @@
 .learning-breakdown strong, .skill-change { font: 500 14px var(--mono); }
 .skill-change, .learning-breakdown p { color: var(--muted); }
 .learning-breakdown p { margin-top: 10px; font-size: 13px; line-height: 1.5; }
+.learning-breakdown button { font-size: 14px; }
 @media (max-width: 850px) {
   .learning-plan { grid-template-columns: minmax(0, 1fr); gap: 26px; }
   .learning-prompt p { max-width: 58ch; }

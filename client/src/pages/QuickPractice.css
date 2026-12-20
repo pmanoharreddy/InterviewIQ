@@ -1,6 +1,6 @@
-.quick { padding-block: clamp(32px, 5vw, 64px); }
-.quick-layout { margin-top: 42px; display: grid; grid-template-columns: 1.6fr 1fr; gap: clamp(30px, 7vw, 100px); align-items: start; }
-.quick-layout h2 { font: 400 clamp(27px, 3.1vw, 42px)/1.16 var(--serif); letter-spacing: -.038em; margin: 22px 0 32px; }
+.quick { padding-block: var(--page-top) 48px; }
+.quick-layout { margin-top: var(--section-gap); display: grid; grid-template-columns: 1.6fr 1fr; gap: clamp(24px, 5vw, 68px); align-items: start; }
+.quick-layout h2 { font: 450 clamp(24px, 2.6vw, 34px)/1.21 var(--serif); letter-spacing: -.03em; margin: 17px 0 21px; }
 .quick-layout h2:focus { outline: none; }
 .quick-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
 .scratch-note { background: #e8eadf; padding: clamp(22px, 3vw, 36px); border-top: 3px solid #69715c; }
@@ -9,7 +9,7 @@
 .scratch-note label { display: flex; gap: 10px; cursor: pointer; }
 .scratch-note input { width: 17px; height: 17px; flex-shrink: 0; margin: 4px 0; accent-color: var(--accent); }
 .scratch-note h3:not(:first-child) { border-top: 1px solid #b0b5a5; margin-top: 20px; padding-top: 20px; }
-.practice-index { margin-top: 42px; border-block: 1px solid var(--line); }
+.practice-index { margin-top: var(--section-gap); border-block: 1px solid var(--line); }
 .practice-index summary { padding: 18px 0; cursor: pointer; font-weight: 600; }
 .practice-index summary span { float: right; color: var(--muted); font: 400 14px/1.5 var(--sans); }
 .practice-index ol { list-style: none; padding: 0; }

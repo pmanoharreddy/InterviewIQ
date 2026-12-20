@@ -1,8 +1,8 @@
 .signup { width: min(1120px, calc(100% - 48px)); margin: auto; padding-bottom: 42px; }
 .auth-logo { margin-block: 26px; }
-.signup-container { display: grid; grid-template-columns: 1fr 1fr; gap: 9%; align-items: center; min-height: 72vh; border-top: 1px solid var(--line); padding-block: 48px; }
+.signup-container { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 7%; align-items: center; min-height: min(72vh, 650px); border-top: 1px solid var(--line); padding-block: 32px; }
 .signup-form { width: min(100%, 390px); margin-inline: auto; }
-.signup-form h1 { font: 400 clamp(42px, 5vw, 60px)/1.03 var(--serif); letter-spacing: -.06em; }
+.signup-form h1 { font: 450 var(--page-title)/1.1 var(--serif); letter-spacing: -.045em; }
 .signup-form > p { margin: 14px 0 28px; color: var(--muted); line-height: 1.55; }
 .signup-form form { display: grid; }
 .signup-form label { margin-bottom: 7px; font-weight: 600; font-size: 14px; }
@@ -17,6 +17,6 @@
 .login-link a { margin-left: 6px; color: var(--accent); text-underline-offset: 3px; }
 .error { color: #942e1b; margin: 0 0 12px; line-height: 1.5; font-size: 14px; }
 @media (max-width: 760px) {
-  .signup-container { grid-template-columns: 1fr; min-height: auto; gap: 48px; }
+  .signup-container { grid-template-columns: minmax(0, 1fr); min-height: auto; gap: 24px; padding-block: 24px; }
   .auth-samples { width: min(100%, 390px); margin-inline: auto; }
 }

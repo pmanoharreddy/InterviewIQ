@@ -116,7 +116,7 @@ function Setup({ initial }) {
           {active ? (
             <>
               <h2>Continue your assessment</h2>
-              <p>Your timer keeps running while you’re away. If time has run out, open the attempt to grade your saved answers.</p>
+              <p>Resume where you left off or open an expired attempt to finish grading.</p>
               {row(active)}
             </>
           ) : (
@@ -137,7 +137,7 @@ function Setup({ initial }) {
                   </label>
                 ))}
               </fieldset>
-              <small>These are original practice sets. Repeating a preset gives you the same problems.</small>
+              <small>Each unofficial preset uses the same original problems on every attempt.</small>
             </>
           )}
         </section>
@@ -145,9 +145,9 @@ function Setup({ initial }) {
           <div className="assessment-label"><FiClock aria-hidden="true" /> {active ? "In progress" : "Before you start"}</div>
           <h2>{active?.count || count} problems in {active?.minutes || minutes} minutes</h2>
           <ul>
-            <li>Use JavaScript, Python or Java. Only the selected language for each problem is graded.</li>
-            <li>Each problem has 2 samples and 4 hidden tests. Each passed test earns equal credit.</li>
-            <li>Code saves to your account. The timer keeps running if you leave. At zero, your last saved answers are submitted automatically.</li>
+            <li>Choose JavaScript, Python or Java per problem. Only the selected language counts.</li>
+            <li>Each problem has 2 sample and 4 hidden tests, all worth equal points.</li>
+            <li>The timer keeps running if you leave. When time expires, we submit your last saved answers.</li>
           </ul>
           {active ? <Link className="ink-link" to={"/assessments/" + active.id}>Open assessment →</Link>
             : <button className="ink-link" onClick={start} disabled={busy}>{busy ? "Starting…" : "Start assessment →"}</button>}

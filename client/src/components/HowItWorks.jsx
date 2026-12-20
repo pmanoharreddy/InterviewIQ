@@ -6,9 +6,9 @@ export default function HowItWorks() {
       <div className="wrap">
         <h2 id="guide-heading">Inside a session</h2>
         <ol>
-          <li><strong>Set the brief</strong><p>Sign in, pick a format, and choose your experience level and difficulty.</p></li>
-          <li><strong>Choose 3, 5, or 10 questions</strong><p>Type your answer. The AI interviewer can ask a follow-up before moving on.</p></li>
-          <li><strong>Read your notes</strong><p>Review your scores and feedback. Your history keeps the questions and your answers together.</p></li>
+          <li><strong>Choose a focus</strong><p>Pick a format and difficulty, then choose 3, 5 or 10 questions.</p></li>
+          <li><strong>Talk it through</strong><p>Speak or type your answer. The AI interviewer may ask a follow-up.</p></li>
+          <li><strong>Review your answers</strong><p>Check your scores and revisit each answer alongside its feedback.</p></li>
         </ol>
       </div>
     </section>

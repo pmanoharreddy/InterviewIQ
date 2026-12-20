@@ -1,4 +1,4 @@
-.session-guide { background: #e8eadf; border-block: 1px solid var(--line); padding-block: 46px 52px; }
+.session-guide { background: var(--sage); border-block: 1px solid var(--line); padding-block: 34px 40px; }
 .session-guide ol { padding: 0; margin-top: 28px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; list-style: none; }
 .session-guide li { padding-top: 15px; border-top: 1px solid #a4aa97; }
 .session-guide strong { font: 500 23px/1.2 var(--serif); letter-spacing: -.035em; }

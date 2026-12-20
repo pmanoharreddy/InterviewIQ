@@ -1,9 +1,9 @@
-.coding-page { padding-block: clamp(26px, 3.4vw, 48px) 60px; }
+.coding-page { padding-block: var(--page-top) 48px; }
 .coding-page .spread-heading { align-items: center; }
 .coding-page .spread-heading select { width: min(100%, 290px); }
-.coding-columns { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.55fr); gap: clamp(32px, 4vw, 65px); align-items: start; margin-top: 34px; }
+.coding-columns { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.55fr); gap: clamp(28px, 3.4vw, 48px); align-items: start; margin-top: var(--section-gap); }
 .coding-problem { padding-top: 7px; overflow-wrap: anywhere; }
-.coding-problem h2 { font: 400 clamp(32px, 3vw, 42px)/1.1 var(--serif); letter-spacing: -.045em; margin: 22px 0 15px; }
+.coding-problem h2 { font: 450 clamp(28px, 2.6vw, 34px)/1.13 var(--serif); letter-spacing: -.035em; margin: 17px 0 12px; }
 .coding-problem p { font-size: 17px; line-height: 1.65; }
 .coding-example { background: #e8eadf; border-top: 2px solid #76816d; padding: 20px; margin: 24px 0; }
 .coding-example dl { margin: 0; font: 14px/1.6 var(--mono); }
