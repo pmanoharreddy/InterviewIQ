@@ -87,8 +87,89 @@ test("drafts whitelist fields and protect the key across editing, locking and gr
     assert.ok(report.hint);
 });
 
-test("authenticated routes prevent stale and late edits, cross-account reads, early grading and resubmission", async t => {
+async function testApi(t, user, id = "") {
     process.env.JWT_SECRET = "assessment-unit-test-only";
+    const app = express();
+    app.use(express.json(), require("cookie-parser")(), require("../routes/assessmentRoutes"));
+    const server = app.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    t.after(() => server.close());
+    return async function request(method, suffix = "", body, account = user) {
+        const token = account && jwt.sign({ id: account.toString() }, process.env.JWT_SECRET);
+        return fetch("http://127.0.0.1:" + server.address().port + "/" + id + suffix, {
+            method, headers: { cookie: token ? "token=" + token : "", "content-type": "application/json" },
+            body: JSON.stringify(body),
+        });
+    };
+}
+
+test("deletion requires the signed-in owner and removes only the requested attempt", async t => {
+    const user = new Types.ObjectId();
+    const other = new Types.ObjectId();
+    const [active, locked, graded, keep] = Array.from({ length: 4 }, () => new Types.ObjectId().toString());
+    const rows = new Map([[active, "active"], [locked, "locked"], [graded, "graded"], [keep, "graded"]]);
+    const remove = t.mock.method(Assessment.collection, "deleteOne", async filter => ({
+        deletedCount: filter.user.equals(user) && rows.delete(String(filter._id)) ? 1 : 0,
+    }));
+    const request = await testApi(t, user);
+    assert.equal((await request("DELETE", active, undefined, null)).status, 401);
+    assert.equal((await request("DELETE", "invalid")).status, 404);
+    assert.equal(remove.mock.callCount(), 0);
+    const denied = await request("DELETE", active, { user }, other);
+    assert.equal(denied.status, 404);
+    assert.equal((await denied.json()).code, "ASSESSMENT_NOT_FOUND");
+    for (const id of [active, locked, graded]) {
+        assert.deepEqual(await (await request("DELETE", id)).json(), { success: true });
+        assert.equal((await request("DELETE", id)).status, 404);
+    }
+    assert.deepEqual([...rows.keys()], [keep]);
+});
+
+test("an assessment deleted during autosave, expiry or grading returns unavailable", async t => {
+    const user = new Types.ObjectId();
+    const request = await testApi(t, user, new Types.ObjectId());
+    const db = Assessment.collection;
+    let row;
+    t.mock.method(db, "findOne", async () => row);
+    t.mock.method(db, "updateMany", async () => { row = null; });
+    t.mock.method(db, "findOneAndUpdate", async () => { row = null; return null; });
+    const attempt = new Assessment(start(user, { minutes: 30, company: "General" })).toObject();
+    row = attempt;
+    assert.equal((await request("PATCH", "", { revision: 0, answers: attempt.answers })).status, 404);
+    row = { ...attempt, deadline: new Date(0) };
+    assert.equal((await request("GET")).status, 404);
+    row = { ...attempt, state: "locked" };
+    assert.equal((await request("POST", "/grade", { outputs: [null, null] })).status, 404);
+});
+
+test("older attempts remain reachable after deleting the last item of a page", async t => {
+    const user = new Types.ObjectId();
+    const request = await testApi(t, user);
+    const startedAt = new Date(1700000000000);
+    const rows = Array.from({ length: 21 }, () =>
+        new Assessment({ ...start(user, { minutes: 30, company: "General" }, startedAt), state: "graded" }).toObject()
+    ).reverse();
+    t.mock.method(Assessment.collection, "updateMany", async () => ({}));
+    t.mock.method(Assessment.collection, "find", (filter, options) => ({
+        toArray: async () => {
+            assert.ok(filter.user.equals(user));
+            assert.deepEqual(options.sort, { startedAt: -1, _id: -1 });
+            const cursor = filter.$or?.[1];
+            return rows.filter(row => !cursor || row.startedAt < filter.$or[0].startedAt.$lt ||
+                (+row.startedAt === +cursor.startedAt && row._id < cursor._id.$lt)).slice(0, options.limit);
+        },
+    }));
+    assert.equal((await request("GET", "?before=invalid")).status, 400);
+    const first = await (await request("GET")).json();
+    assert.equal(first.attempts.length, 20);
+    assert.ok(first.next);
+    rows.splice(19, 1);
+    const second = await (await request("GET", "?before=" + first.next)).json();
+    assert.deepEqual(second.attempts.map(a => a.id), [String(rows.at(-1)._id)]);
+    assert.equal(second.next, null);
+});
+
+test("authenticated routes prevent stale and late edits, cross-account reads, early grading and resubmission", async t => {
     const id = new Types.ObjectId();
     const user = new Types.ObjectId();
     const stored = new Assessment({ ...start(user, { minutes: 30, company: "General" }), _id: id }).toObject();
@@ -112,18 +193,7 @@ test("authenticated routes prevent stale and late edits, cross-account reads, ea
         }
         return { ...Object.assign(stored, update.$set) };
     });
-    const app = express();
-    app.use(express.json(), require("cookie-parser")(), require("../routes/assessmentRoutes"));
-    const server = app.listen(0, "127.0.0.1");
-    await once(server, "listening");
-    t.after(() => server.close());
-    async function request(method, suffix = "", body, account = user) {
-        const token = account && jwt.sign({ id: account.toString() }, process.env.JWT_SECRET);
-        return fetch("http://127.0.0.1:" + server.address().port + "/" + id + suffix, {
-            method, headers: { cookie: token ? "token=" + token : "", "content-type": "application/json" },
-            body: JSON.stringify(body),
-        });
-    }
+    const request = await testApi(t, user, id);
     assert.equal((await request("GET", "", undefined, null)).status, 401);
     assert.equal((await request("GET", "", undefined, new Types.ObjectId())).status, 404);
     assert.equal((await request("POST", "/grade", {})).status, 409);

@@ -17,6 +17,12 @@
 .assessment-brief li + li { margin-top: 10px; }
 .assessment-brief .ink-link { width: 100%; margin-top: 28px; }
 .assessment-history h2 { margin-bottom: 20px; }
+.assessment-attempt { display: flex; align-items: center; gap: 24px; border-top: 1px solid var(--line); }
+.assessment-attempt .assessment-entry { flex: 1; border-top: 0; min-width: 0; }
+.assessment-attempt .history-delete { flex: none; }
+.assessment-attempt .assessment-entry > strong { flex: none; }
+.assessment-attempt small { font-size: 14px; }
+.assessment-history > .quiet { margin-top: 16px; }
 .assessment-entry { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 20px 0; width: 100%; background: transparent; text-align: left; border: 0; border-top: 1px solid var(--line); text-decoration: none; font-size: 18px; color: var(--ink); }
 .assessment-entry > strong { color: var(--accent); font-size: 16px; display: flex; align-items: center; gap: 8px; }
 .assessment-entry small { display: block; margin-top: 4px; }
@@ -77,4 +83,7 @@
   .assessment-summary { align-items: start; flex-direction: column; padding: 22px; gap: 16px; }
   .assessment-result { grid-template-columns: minmax(0, 1fr); }
   .assessment-entry { font-size: 16px; }
+  .assessment-attempt { gap: 10px; }
+  .assessment-attempt .assessment-entry { flex-direction: column; align-items: start; gap: 8px; padding-block: 14px; }
+  .assessment-attempt small { font-size: 13px; }
 }

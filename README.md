@@ -26,6 +26,8 @@ Sign in and open **Assessments** (`/assessments`). Choose General or one of seve
 
 The server sets a continuous deadline and accepts only one active assessment per account. Refreshing or leaving the page keeps the same deadline. When time expires, the last saved answers become final. An expired attempt is marked submitted on the next request, even if the browser was closed. Open **Assessments** again to finish grading or review recent reports.
 
+To remove one attempt, open **Assessments**, choose **Delete** beside it and confirm **Delete assessment**. Use **Show older assessments** to find attempts beyond the first 20. Deletion permanently removes that attempt’s saved code and results. Deleting an active attempt stops its timer and lets you start a new one immediately.
+
 While a save is pending, InterviewIQ keeps a temporary copy of your code and flags in this tab for the signed-in account. It retries after connection failures and restores pending changes when you reopen the assessment in the same tab. If another tab saved a different version, you can compare and copy the unsynced code. Only answers received by the server before the deadline count. If any edits missed the deadline, copy them from the report before leaving. The temporary copy is cleared after syncing, viewing the report or signing out.
 
 Only the selected language per problem is graded. Each test earns equal credit. The score is the rounded percentage of all tests passed, with unanswered questions earning zero. The report includes separate sample and hidden counts, submitted code and a suggested approach.

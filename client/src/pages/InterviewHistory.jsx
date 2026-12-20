@@ -1,58 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useOutletContext, useSearchParams } from "react-router-dom";
 import { api, requestError } from "../config";
 import { dateFor, formats, titleFor } from "../interviews";
 import InterviewList from "../components/InterviewList";
+import DeleteDialog from "../components/DeleteDialog";
 import ResumeDraft from "../components/ResumeDraft";
 import "./InterviewHistory.css";
-
-function DeleteInterview({ interview, onCancel, onRemoved }) {
-  const dialog = useRef(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    const modal = dialog.current;
-    modal.showModal();
-    return () => modal.close();
-  }, []);
-
-  async function remove() {
-    if (busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      const { data } = await api.delete("/interview/history/" + encodeURIComponent(interview._id), { timeout: 15000 });
-      if (!data?.success) throw new Error("Missing confirmation");
-      onRemoved("Interview deleted.");
-    } catch (err) {
-      if (err.response?.data?.code === "INTERVIEW_NOT_FOUND") {
-        onRemoved("This interview is no longer in your history.");
-        return;
-      }
-      setError(requestError(err, "Couldn’t confirm deletion. Please try again."));
-      setBusy(false);
-    }
-  }
-
-  return (
-    <dialog className="delete-interview" ref={dialog} aria-labelledby="delete-heading" aria-describedby="delete-details"
-      onCancel={event => { event.preventDefault(); if (!busy) onCancel(); }}>
-      <h2 id="delete-heading">Delete this interview?</h2>
-      <div id="delete-details">
-        <p><strong>{[interview.company, titleFor(interview)].filter(Boolean).join(" · ")}</strong><br />
-          {dateFor(interview.createdAt)} · {interview.difficulty} · {interview.overallScore}/100</p>
-        <p>This permanently removes its questions, answers and feedback. Your practice stats will update.</p>
-      </div>
-      {error && <p role="alert">{error}</p>}
-      <div className="delete-actions">
-        <button type="button" className="quiet" disabled={busy} onClick={onCancel}>Cancel</button>
-        <button type="button" className="ink-link" disabled={busy} onClick={remove}>
-          {busy ? "Deleting…" : "Delete interview"}
-        </button>
-      </div>
-    </dialog>
-  );
-}
 
 function HistoryResults({ params, changePage, clear, notify }) {
   const { draft, setLatestReport } = useOutletContext();
@@ -112,7 +65,12 @@ function HistoryResults({ params, changePage, clear, notify }) {
         <span>Most recent first</span>
       </div>
       <InterviewList interviews={result.interviews} onDelete={interview => { notify(""); setSelected(interview); }} />
-      {selected && <DeleteInterview interview={selected} onCancel={() => setSelected(null)} onRemoved={removed} />}
+      {selected && <DeleteDialog kind="interview" path={"/interview/history/" + encodeURIComponent(selected._id)}
+        onCancel={() => setSelected(null)} onRemoved={removed}>
+        <p><strong>{[selected.company, titleFor(selected)].filter(Boolean).join(" · ")}</strong><br />
+          {dateFor(selected.createdAt)} · {selected.difficulty} · {selected.overallScore}/100</p>
+        <p>This permanently removes its questions, answers and feedback. Your practice stats will update.</p>
+      </DeleteDialog>}
       {result.pages > 1 && (
         <nav className="page-links" aria-label="History pages">
           <button className="quiet" disabled={page === 1} onClick={() => changePage(page - 1)}>← Previous</button>

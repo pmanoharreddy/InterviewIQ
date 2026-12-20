@@ -63,6 +63,12 @@ export function assessmentBackup(userId, attempt, browser = window) {
   };
 }
 
+export function removeAssessmentBackup(userId, attemptId, browser = window) {
+  try {
+    browser.sessionStorage.removeItem(prefix(userId) + attemptId);
+  } catch { /* Storage may be blocked even after a successful deletion. */ }
+}
+
 export function clearAssessmentBackups(userId, browser = window) {
   try {
     const storage = browser.sessionStorage;

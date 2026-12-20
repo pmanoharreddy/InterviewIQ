@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assessmentBackup, clearAssessmentBackups } from "../src/coding/assessmentBackup.js";
+import { assessmentBackup, clearAssessmentBackups, removeAssessmentBackup } from "../src/coding/assessmentBackup.js";
 import { answersFor, draftQueue } from "../src/coding/assessment.js";
 
 const answer = value => [{ language: "javascript", javascript: value, flagged: true }];
@@ -66,6 +66,22 @@ test("another tab's revision and locked or graded attempts never receive restore
   }
   assert.equal(assessmentBackup("other", attempt, browser).restored, null);
   assert.equal(assessmentBackup("owner", { ...attempt, id: "other" }, browser).restored, null);
+});
+
+test("deleting an attempt clears only its own backup and late saves cannot recreate it", () => {
+  const browser = tab();
+  const second = { ...attempt, id: "second" };
+  const old = assessmentBackup("owner", attempt, browser);
+  const snapshot = { revision: 4, answers: answer("local") };
+  old.write(snapshot);
+  assessmentBackup("owner", second, browser).write(snapshot);
+  assessmentBackup("other", attempt, browser).write(snapshot);
+  removeAssessmentBackup("owner", attempt.id, browser);
+  assert.equal(old.write(snapshot), false);
+  assert.equal(assessmentBackup("owner", attempt, browser).restored, null);
+  assert.deepEqual(assessmentBackup("owner", second, browser).restored, snapshot.answers);
+  assert.deepEqual(assessmentBackup("other", attempt, browser).restored, snapshot.answers);
+  assert.doesNotThrow(() => removeAssessmentBackup("owner", attempt.id, { get sessionStorage() { throw Error(); } }));
 });
 
 test("logout clears only this account and late saves cannot clear a newer backup", () => {
