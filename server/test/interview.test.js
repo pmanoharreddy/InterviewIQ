@@ -4,7 +4,7 @@ const { Types } = require("mongoose");
 
 process.env.GEMINI_API_KEY = "offline-test";
 const {
-    startInterview, submitAnswer, evaluateInterview, getInterview, getInterviewHistory,
+    startInterview, submitAnswer, evaluateInterview, getInterview, getInterviewHistory, deleteInterview,
 } = require("../controllers/interviewController");
 const Interview = require("../models/Interview");
 
@@ -233,6 +233,26 @@ test("saved reports require the current owner and a valid record ID", async t =>
         assert.equal(res.code, 404);
     }
     assert.equal(lookup.mock.callCount(), 1);
+});
+
+test("deleting one report is owner-scoped and leaves the other reports untouched", async t => {
+    const id = new Types.ObjectId().toString();
+    const sibling = new Types.ObjectId().toString();
+    const outsider = { id: new Types.ObjectId().toString() };
+    const records = new Set([id, sibling]);
+    const deletion = t.mock.method(Interview.collection, "deleteOne", async filter => {
+        const removed = String(filter.user) === user.id && records.delete(String(filter._id));
+        return { acknowledged: true, deletedCount: Number(removed) };
+    });
+    for (const [actor, key, expected] of [[user, "bad-id", 404], [outsider, id, 404], [user, id, 200], [user, id, 404]]) {
+        const res = response();
+        await deleteInterview({ user: actor, params: { id: key } }, res);
+        assert.equal(res.code, expected);
+        assert.equal(res.body.success, expected === 200);
+        if (expected === 404) assert.equal(res.body.code, "INTERVIEW_NOT_FOUND");
+    }
+    assert.equal(deletion.mock.callCount(), 3);
+    assert.deepEqual([...records], [sibling]);
 });
 
 test("paginated search treats punctuation literally and leaves answers out of summaries", async t => {

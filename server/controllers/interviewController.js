@@ -335,6 +335,22 @@ exports.getInterview = async (req, res) => {
     }
 };
 
+exports.deleteInterview = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const result = Types.ObjectId.isValid(id)
+            ? await Interview.deleteOne({ _id: id, user: req.user.id })
+            : null;
+        if (!result?.deletedCount) {
+            return res.status(404).json({ success: false, code: "INTERVIEW_NOT_FOUND", message: "This interview is unavailable." });
+        }
+        return res.json({ success: true });
+    } catch (error) {
+        console.error("Interview deletion failed", error.name);
+        return res.status(500).json({ success: false, message: "Could not delete this interview. Please try again." });
+    }
+};
+
 exports.getDashboardAnalytics = async (req, res) => {
     try {
 

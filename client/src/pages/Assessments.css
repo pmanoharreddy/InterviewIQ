@@ -50,9 +50,11 @@
 .assessment-result { display: grid; align-items: center; grid-template-columns: 1fr auto; gap: 16px; padding: 28px 0; border-top: 1px solid var(--line); }
 .assessment-result h2 { font-size: 30px; margin-top: 5px; }
 .assessment-result details { grid-column: 1 / -1; min-width: 0; }
-.assessment-result summary { color: var(--accent); cursor: pointer; font-weight: 600; }
+.unsynced-answers { margin-block: 18px; padding: 16px; background: var(--sheet); border-left: 3px solid var(--accent); }
+.unsynced-answers p, .unsynced-answers section { margin-top: 12px; }
+.assessment-result summary, .unsynced-answers summary { color: var(--accent); cursor: pointer; font-weight: 600; }
 .assessment-result p { max-width: 75ch; margin-top: 12px; }
-.assessment-result pre { color: var(--sheet); background: var(--ink); padding: 18px; max-height: 400px; overflow: auto; font: 14px/1.6 var(--mono); }
+.assessment-result pre, .unsynced-answers pre { color: var(--sheet); background: var(--ink); padding: 18px; max-height: 400px; overflow: auto; font: 14px/1.6 var(--mono); }
 .assessment-breakdown { display: flex; gap: 24px; color: var(--muted); }
 .assessment-breakdown strong { margin-left: 6px; font: 600 18px var(--mono); color: var(--ink); }
 @media (max-width: 880px) {

@@ -10,22 +10,25 @@ export async function readResume(file, signal, progress) {
   const data = new Uint8Array(await file.arrayBuffer());
   signal.throwIfAborted();
   const task = getDocument({ data, isEvalSupported: false, enableXfa: false });
-  let reader;
+  let readerReady;
+  let pageLabel;
   const cleanup = () => {
-    reader?.terminate();
+    readerReady?.then(reader => reader.terminate()).catch(() => {});
     task.destroy().catch(() => {});
   };
   signal.addEventListener("abort", cleanup, { once: true });
   try {
     const pdf = await task.promise;
     const text = await resumePages(pdf, signal, async (page, n) => {
-      progress("Recognizing text on page " + n + " of " + pdf.numPages + "…");
+      pageLabel = "Recognizing text on page " + n + " of " + pdf.numPages;
+      progress(pageLabel + "…");
       const { createReader, recognizePage } = await import("./resumeOcr.js");
       signal.throwIfAborted();
-      reader ??= await createReader(signal);
-      return recognizePage(reader, page, signal);
+      // Start loading the worker while PDF.js renders the first image.
+      readerReady ??= createReader(signal, percent => progress(pageLabel + " · " + percent + "%"));
+      return recognizePage(readerReady, page, signal);
     });
-    return { text, recognized: Boolean(reader) };
+    return { text, recognized: Boolean(readerReady) };
   } finally {
     signal.removeEventListener("abort", cleanup);
     if (!signal.aborted) cleanup();

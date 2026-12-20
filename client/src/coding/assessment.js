@@ -35,28 +35,47 @@ export function lengthError(answers) {
 // Only one save may be in flight. Coalesce keystrokes during that request.
 // Retry an unacknowledged snapshot before sending later edits so that a lost
 // response can't silently overwrite another tab's work.
-export function draftQueue(initial, persist) {
+export function draftQueue(initial, persist, backup) {
   let revision = initial.revision;
   let saved = initial.answers;
-  let latest = saved;
-  let pending;
+  let latest = backup?.restored || saved;
+  let pending = backup?.pending;
+  let backedUp = Boolean(backup?.restored);
   let writing;
   let locked;
 
+  function checkpoint() {
+    if (!backup || locked) return;
+    if (latest === saved && !pending) {
+      backup.clear();
+      backedUp = false;
+    } else {
+      backedUp = backup.write({ answers: latest, revision, pending: pending || undefined });
+    }
+  }
+
   async function drain() {
     while (!locked && (pending || latest !== saved)) {
-      pending ??= latest;
+      if (!pending) {
+        pending = latest;
+        checkpoint();
+      }
       const data = await persist({ answers: pending, revision });
       if (data.state) locked = data;
       revision = data.revision;
       saved = pending;
       pending = null;
+      checkpoint();
     }
     return locked;
   }
 
   return {
-    edit(answers) { latest = answers; },
+    edit(answers) {
+      latest = answers;
+      checkpoint();
+    },
+    backedUp() { return backedUp; },
     dirty() { return !locked && Boolean(pending || latest !== saved); },
     flush() {
       writing ??= drain().finally(() => { writing = null; });

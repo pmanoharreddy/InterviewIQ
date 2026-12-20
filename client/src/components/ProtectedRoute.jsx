@@ -3,6 +3,7 @@ import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react
 import { api } from "../config";
 import { notifyAccountChanged, watchAccount } from "../session";
 import { browserKey, clearDrafts, persistDraft, readDraft } from "../draftStorage";
+import { clearAssessmentBackups } from "../coding/assessmentBackup";
 
 function SessionCheck({ pathname, error }) {
   const [slow, setSlow] = useState(false);
@@ -61,6 +62,7 @@ function Workspace({ user }) {
 
   const leaveAccount = useCallback(() => {
     clearDrafts(user.id);
+    clearAssessmentBackups(user.id);
     setDraft(null);
     navigate("/login", { replace: true });
   }, [navigate, user.id]);

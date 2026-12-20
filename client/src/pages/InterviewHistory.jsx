@@ -1,13 +1,62 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useOutletContext, useSearchParams } from "react-router-dom";
 import { api, requestError } from "../config";
-import { formats } from "../interviews";
+import { dateFor, formats, titleFor } from "../interviews";
 import InterviewList from "../components/InterviewList";
 import ResumeDraft from "../components/ResumeDraft";
 import "./InterviewHistory.css";
 
-function HistoryResults({ params, changePage, clear }) {
-  const { draft } = useOutletContext();
+function DeleteInterview({ interview, onCancel, onRemoved }) {
+  const dialog = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const modal = dialog.current;
+    modal.showModal();
+    return () => modal.close();
+  }, []);
+
+  async function remove() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const { data } = await api.delete("/interview/history/" + encodeURIComponent(interview._id), { timeout: 15000 });
+      if (!data?.success) throw new Error("Missing confirmation");
+      onRemoved("Interview deleted.");
+    } catch (err) {
+      if (err.response?.data?.code === "INTERVIEW_NOT_FOUND") {
+        onRemoved("This interview is no longer in your history.");
+        return;
+      }
+      setError(requestError(err, "Couldn’t confirm deletion. Please try again."));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <dialog className="delete-interview" ref={dialog} aria-labelledby="delete-heading" aria-describedby="delete-details"
+      onCancel={event => { event.preventDefault(); if (!busy) onCancel(); }}>
+      <h2 id="delete-heading">Delete this interview?</h2>
+      <div id="delete-details">
+        <p><strong>{[interview.company, titleFor(interview)].filter(Boolean).join(" · ")}</strong><br />
+          {dateFor(interview.createdAt)} · {interview.difficulty} · {interview.overallScore}/100</p>
+        <p>This permanently removes its questions, answers and feedback. Your practice stats will update.</p>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <div className="delete-actions">
+        <button type="button" className="quiet" disabled={busy} onClick={onCancel}>Cancel</button>
+        <button type="button" className="ink-link" disabled={busy} onClick={remove}>
+          {busy ? "Deleting…" : "Delete interview"}
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+function HistoryResults({ params, changePage, clear, notify }) {
+  const { draft, setLatestReport } = useOutletContext();
+  const [selected, setSelected] = useState(null);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -25,6 +74,18 @@ function HistoryResults({ params, changePage, clear }) {
       });
     return () => controller.abort();
   }, [page, q, format, attempt]);
+
+  function removed(message) {
+    setLatestReport(report => report?._id === selected._id ? null : report);
+    setSelected(null);
+    notify(message);
+    if (page > 1 && result.interviews.length === 1) {
+      changePage(page - 1, true);
+    } else {
+      setResult(null);
+      setAttempt(n => n + 1);
+    }
+  }
 
   if (error) return (
     <p role="alert">{error}{" "}
@@ -50,7 +111,8 @@ function HistoryResults({ params, changePage, clear }) {
         <p role="status">{result.total} {result.total === 1 ? "interview" : "interviews"}</p>
         <span>Most recent first</span>
       </div>
-      <InterviewList interviews={result.interviews} />
+      <InterviewList interviews={result.interviews} onDelete={interview => { notify(""); setSelected(interview); }} />
+      {selected && <DeleteInterview interview={selected} onCancel={() => setSelected(null)} onRemoved={removed} />}
       {result.pages > 1 && (
         <nav className="page-links" aria-label="History pages">
           <button className="quiet" disabled={page === 1} onClick={() => changePage(page - 1)}>← Previous</button>
@@ -64,6 +126,7 @@ function HistoryResults({ params, changePage, clear }) {
 
 export default function InterviewHistory() {
   const [search, setSearch] = useSearchParams();
+  const [notice, setNotice] = useState("");
   const searchKey = search.toString();
   const q = (search.get("q") || "").slice(0, 80);
   const format = Object.hasOwn(formats, search.get("format")) ? search.get("format") : "";
@@ -71,8 +134,20 @@ export default function InterviewHistory() {
 
   function filter(event) {
     event.preventDefault();
+    setNotice("");
     const data = new FormData(event.currentTarget);
     setSearch({ q: data.get("q").trim(), format: data.get("format") });
+  }
+
+  function reset() {
+    setNotice("");
+    setSearch({});
+  }
+
+  function changePage(next, replace = false) {
+    if (!replace) setNotice("");
+    setSearch({ q, format, page: String(next) }, { replace });
+    window.scrollTo(0, 0);
   }
 
   return (
@@ -93,10 +168,11 @@ export default function InterviewHistory() {
           </select>
         </label>
         <button className="ink-link">Search</button>
-        {(q || format) && <button className="quiet" type="button" onClick={() => setSearch({})}>Reset</button>}
+        {(q || format) && <button className="quiet" type="button" onClick={reset}>Reset</button>}
       </form>
-      <HistoryResults key={`results-${searchKey}`} params={{ q, format, page }} clear={() => setSearch({})}
-        changePage={next => { setSearch({ q, format, page: String(next) }); window.scrollTo(0, 0); }} />
+      {notice && <p className="history-notice" role="status">{notice}</p>}
+      <HistoryResults key={`results-${searchKey}`} params={{ q, format, page }} clear={reset}
+        changePage={changePage} notify={setNotice} />
     </main>
   );
 }

@@ -11,6 +11,7 @@ const {
     submitAnswer,
     evaluateInterview,
     getInterviewHistory,
+    deleteInterview,
     getDashboardAnalytics,
     getInterview,
 } = require("../controllers/interviewController");
@@ -74,5 +75,6 @@ router.get(
 );
 
 router.get("/history/:id", authMiddleware, getInterview);
+router.delete("/history/:id", authMiddleware, deleteInterview);
 
 module.exports = router;

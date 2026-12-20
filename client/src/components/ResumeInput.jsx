@@ -9,12 +9,14 @@ export default function ResumeInput({ text, onChange }) {
   const editor = useRef(null);
   useEffect(() => () => current.current?.abort(), []);
 
-  function stop() {
+  function keepText(message = "") {
     current.current?.abort();
     current.current = null;
     input.current.value = "";
     setProgress("");
-    onChange("");
+    setIssue(message);
+    setNotice(text.trim() ? "Your previous text is still below." : "");
+    onChange(text);
     editor.current.focus();
   }
 
@@ -25,39 +27,45 @@ export default function ResumeInput({ text, onChange }) {
     setNotice("");
     setProgress("");
     if (file.size > 5 * 1024 * 1024 || !file.size || !/\.pdf$/i.test(file.name)) {
-      onChange("");
-      setIssue("Choose a non-empty PDF up to 5 MB or paste your resume below.");
+      keepText("Choose a non-empty PDF up to 5 MB or paste your resume below.");
       return;
     }
 
     const controller = new AbortController();
     const { signal } = controller;
     current.current = controller;
-    onChange("", true);
-    setProgress("Reading PDF…");
-    const timeout = setTimeout(() => {
-      if (signal.aborted) return;
-      stop();
-      setIssue("Reading this PDF took too long. Paste your resume below or choose another PDF.");
-    }, 90000);
+    // The existing text stays visible until a replacement is ready to use.
+    onChange(text, true);
+    let timeout;
+    let lastStatus;
+    function report(status) {
+      if (signal.aborted || status === lastStatus) return;
+      lastStatus = status;
+      setProgress(status);
+      // Stop a stalled worker, but don't time out a multi-page PDF still making progress.
+      clearTimeout(timeout);
+      timeout = setTimeout(() => keepText("Reading stalled. Try another PDF or paste your resume below."), 90000);
+    }
+    report("Reading PDF…");
     signal.addEventListener("abort", () => clearTimeout(timeout), { once: true });
 
     try {
       const { readResume } = await import("../resumePdf");
       signal.throwIfAborted();
-      const result = await readResume(file, signal, status => {
-        if (!signal.aborted) setProgress(status);
-      });
+      const result = await readResume(file, signal, report);
       signal.throwIfAborted();
-      if (!result.text) throw new Error("Empty PDF");
+      if (!result.text.trim()) throw new Error("Empty PDF");
+      if (text.trim() && result.text.trim().length > 20000) {
+        keepText("The new PDF exceeds 20,000 characters. Choose a shorter file or paste a section.");
+        return;
+      }
       onChange(result.text);
       setNotice(result.recognized
         ? "Text recognized from the page. Check project names and technical terms before starting."
         : "PDF read successfully. Review the text below before starting.");
     } catch (err) {
       if (signal.aborted) return;
-      onChange("");
-      setIssue(err.name === "PasswordException"
+      keepText(err?.name === "PasswordException"
         ? "This PDF is locked. Choose an unlocked copy or paste your resume below."
         : "Couldn’t read the PDF. Paste your resume below or choose another file.");
     } finally {
@@ -77,7 +85,9 @@ export default function ResumeInput({ text, onChange }) {
         onChange={event => choose(event.target.files[0])} />
       <p id="resume-help">Choose a PDF up to 5 MB or paste your resume below. Scanned pages use English text recognition in this browser.</p>
       <div role="status">{progress || notice}</div>
-      {progress && <button type="button" className="quiet" onClick={stop}>Stop and paste text</button>}
+      {progress && <button type="button" className="quiet" onClick={() => keepText()}>
+        {text.trim() ? "Cancel replacement" : "Stop and paste text"}
+      </button>}
       {issue && <p className="error" role="alert">{issue}</p>}
       <div className="resume-label">
         <label className="field-label" htmlFor="resume-text">Resume text</label>

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useOutletContext, useSearchParams } from "react-router-dom";
 import { FiCheck, FiClock, FiFlag } from "react-icons/fi";
-import { api, requestError } from "../config";
+import { api, requestError, serviceUnavailable } from "../config";
+import { assessmentBackup } from "../coding/assessmentBackup";
+import UnsyncedAnswers from "../components/UnsyncedAnswers";
 import CodeWorkspace from "../coding/CodeWorkspace";
 import { languages } from "../coding/solution";
 import { answersFor, attempted, clockText, draftQueue, lengthError } from "../coding/assessment";
@@ -38,14 +40,19 @@ export default function AssessmentSession({ attempt, onChange }) {
     const selected = Number(params.get("problem")) - 1;
     return problems[selected] ? selected : 0;
   });
-  const [drafts, setDrafts] = useState(attempt.answers);
+  const { user } = useOutletContext();
+  const [backup] = useState(() => assessmentBackup(user.id, attempt));
+  const [drafts, setDrafts] = useState(backup.restored || attempt.answers);
   const [queue] = useState(() => draftQueue(attempt, async body =>
-    (await api.patch(path, body, { timeout: 10000 })).data));
-  const [saveState, setSaveState] = useState("Saved");
+    (await api.patch(path, body, { timeout: 10000 })).data, backup));
+  const [saveState, setSaveState] = useState(backup.restored ? "Saving…" : "Saved");
   const [error, setError] = useState("");
   const [review, setReview] = useState(false);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
+  const mounted = useRef(false);
+  const saving = useRef(false);
+  const retryDelay = useRef(1000);
   const timer = useRef(null);
   const seconds = useCountdown(attempt);
   const expired = seconds === 0;
@@ -57,18 +64,52 @@ export default function AssessmentSession({ attempt, onChange }) {
   const draft = drafts[index];
   const tooLong = lengthError(answers);
 
-  const save = useCallback(async () => {
+  const save = useCallback(async function saveNow() {
     clearTimeout(timer.current);
     timer.current = null;
-    if (!queue.dirty() || sending.current) return;
+    if (!queue.dirty() || sending.current || saving.current) return;
+    if (navigator.onLine === false) {
+      setSaveState("Offline. Changes will sync when you reconnect.");
+      return;
+    }
+    saving.current = true;
     try {
       const result = await queue.flush();
+      retryDelay.current = 1000;
+      if (!mounted.current || sending.current) return;
       if (result) onChange(result);
       else if (!queue.dirty()) setSaveState("Saved");
     } catch (err) {
-      setSaveState(requestError(err, "Unsaved changes. Retry saving."));
+      if (!mounted.current || sending.current) return;
+      if (serviceUnavailable(err)) {
+        const wait = Number(err.response?.headers?.["retry-after"]) * 1000;
+        const delay = Math.max(retryDelay.current, wait || 0);
+        retryDelay.current = Math.min(15000, retryDelay.current * 2);
+        setSaveState("Couldn’t reach the server. Retrying automatically.");
+        timer.current = setTimeout(saveNow, delay);
+      } else {
+        setSaveState(requestError(err, "Unsaved changes. Retry saving."));
+      }
+    } finally {
+      saving.current = false;
     }
   }, [onChange, queue]);
+
+  useEffect(() => {
+    mounted.current = true;
+    if (backup.restored) timer.current = setTimeout(save, 0);
+    else if (!backup.unsynced) backup.clear();
+    document.addEventListener("visibilitychange", save);
+    window.addEventListener("online", save);
+    window.addEventListener("offline", save);
+    return () => {
+      mounted.current = false;
+      document.removeEventListener("visibilitychange", save);
+      window.removeEventListener("online", save);
+      window.removeEventListener("offline", save);
+      save();
+    };
+  }, [backup, save]);
 
   useEffect(() => {
     const warn = event => {
@@ -77,17 +118,9 @@ export default function AssessmentSession({ attempt, onChange }) {
         event.returnValue = true;
       }
     };
-    const hide = () => { if (document.hidden) save(); };
-    document.addEventListener("visibilitychange", hide);
     window.addEventListener("beforeunload", warn);
-    window.addEventListener("online", save);
-    return () => {
-      document.removeEventListener("visibilitychange", hide);
-      window.removeEventListener("beforeunload", warn);
-      window.removeEventListener("online", save);
-      save();
-    };
-  }, [queue, save, tooLong]);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [queue, tooLong]);
 
   function update(next) {
     if (locked || sending.current) return;
@@ -98,6 +131,7 @@ export default function AssessmentSession({ attempt, onChange }) {
     const snapshot = answersFor(changed, problems);
     if (lengthError(snapshot)) return;
     queue.edit(snapshot);
+    if (navigator.onLine === false) return save();
     setSaveState("Saving…");
     if (seconds <= 3) save();
     else timer.current ??= setTimeout(save, 600);
@@ -174,10 +208,15 @@ export default function AssessmentSession({ attempt, onChange }) {
             ))}
           </nav>
           <span>{written}/{count} attempted</span>
-          {!saveError && !tooLong && <span className="assessment-sync">{saveState}</span>}
+          {!saveError && !tooLong && <span className="assessment-sync" role="status">{saveState}</span>}
         </div>
+        {backup.unsynced && <UnsyncedAnswers answers={backup.unsynced} />}
         {tooLong && <p role="alert">Saving paused. {tooLong}</p>}
-        {saveError && <p role="alert">{saveState} <button className="quiet" onClick={save}>Retry save</button></p>}
+        {saveError && <p role="alert">{saveState}{" "}
+          {queue.backedUp() ? "A copy is saved in this tab. Only changes received before time runs out count." :
+            "Keep this page open. Your changes are only in memory."}{" "}
+          <button className="quiet" disabled={busy} onClick={save}>Retry save</button>
+        </p>}
         {review ? <section className="assessment-review">
           <h2>Review your answers</h2>
           <p>{count - written} unanswered · {flagged} flagged. Submitting locks every answer and ends the timer.</p>

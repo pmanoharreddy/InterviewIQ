@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { FiArrowRight, FiClock } from "react-icons/fi";
 import { api, requestError } from "../config";
 import { companyProfiles } from "../companies";
 import { dateFor } from "../interviews";
 import { attempted, runAssessment } from "../coding/assessment";
+import { assessmentBackup } from "../coding/assessmentBackup";
+import UnsyncedAnswers from "../components/UnsyncedAnswers";
 import { languages } from "../coding/solution";
 import AssessmentSession from "./AssessmentSession";
 import "./Assessments.css";
@@ -135,6 +137,10 @@ function Grading({ attempt, onChange }) {
 }
 
 function Report({ attempt }) {
+  const { user } = useOutletContext();
+  const [backup] = useState(() => assessmentBackup(user.id, attempt));
+  // Show ungraded edits for this visit without retaining them after the report.
+  useEffect(() => { backup.clear(); }, [backup]);
   const passed = attempt.problems.reduce((n, p) => n + p.mark.samples + p.mark.hidden, 0);
   const total = attempt.problems.reduce((n, p) => n + p.cases.length + p.hiddenCount, 0);
   const seconds = Math.ceil((Date.parse(attempt.submittedAt) - Date.parse(attempt.startedAt)) / 1000);
@@ -153,6 +159,7 @@ function Report({ attempt }) {
             "Submitted after " + Math.floor(seconds / 60) + "m " + seconds % 60 + "s."} · {attempt.minutes} min limit</p>
         </div>
       </section>
+      {backup.unsynced && <UnsyncedAnswers answers={backup.unsynced} finished />}
       {attempt.problems.map((problem, i) => {
         const { mark, cases, hiddenCount } = problem;
         const answer = attempt.answers[i];
