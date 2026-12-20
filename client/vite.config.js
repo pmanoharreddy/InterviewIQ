@@ -4,6 +4,16 @@ import react from '@vitejs/plugin-react'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rolldownOptions: {
+      output: {
+        // Tesseract loads the language by its exact filename from langPath.
+        assetFileNames: asset => asset.names.includes('eng.traineddata.gz')
+          ? 'assets/ocr/[hash]/eng.traineddata.gz'
+          : 'assets/[name]-[hash][extname]',
+      },
+    },
+  },
   worker: {
     format: 'es',
     // The package only marks its window bundle as side-effectful. The worker

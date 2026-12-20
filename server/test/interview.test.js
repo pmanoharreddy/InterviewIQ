@@ -128,14 +128,45 @@ test("a provider credential rejection is distinct from an expired InterviewIQ se
     assert.equal(ai.mock.callCount(), 1);
 });
 
-test("a resume interview requires a readable PDF before requesting a question", async t => {
+test("missing, unreadable, ambiguous and oversized resumes never reach the model", async t => {
     const ai = t.mock.method(globalThis, "fetch", () => { throw Error("Unexpected AI request"); });
     for (const buffer of [null, Buffer.from("A Word document"), Buffer.from("%PDF-unreadable")]) {
         const res = response();
         await startInterview({ body: { ...settings, interviewType: "Resume" }, file: buffer && { buffer } }, res);
         assert.equal(res.code, 400);
     }
+    for (const resumeText of [true, 3, [], {}, "", "    ", "a".repeat(20001)]) {
+        const res = response();
+        await startInterview({ body: { ...settings, interviewType: "Resume", resumeText } }, res);
+        assert.equal(res.code, 400);
+    }
+    const res = response();
+    await startInterview({
+        body: { ...settings, interviewType: "Resume", resumeText: "A second source" },
+        file: { buffer: Buffer.from("%PDF-1.4") },
+    }, res);
+    assert.equal(res.code, 400);
     assert.equal(ai.mock.callCount(), 0);
+});
+
+test("a resume interview accepts reviewed OCR or pasted text without uploading the PDF", async t => {
+    const question = "How did you verify the search results for your project?";
+    const calls = [];
+    t.mock.method(globalThis, "fetch", (_, options) => {
+        calls.push(JSON.stringify(JSON.parse(options.body).contents));
+        return questionResponse(question);
+    });
+    for (const text of ["Built a search engine for project notes.", "x".repeat(20000)]) {
+        const res = response();
+        await startInterview({ body: { ...settings, interviewType: "Resume", totalQuestions: 3,
+            resumeText: "  " + text + "\n" } }, res);
+        assert.equal(res.code, 200);
+        assert.equal(res.body.question, question);
+        assert.equal(res.body.totalQuestions, 3);
+        assert.equal(res.body.resumeText, text);
+        assert.ok(calls.at(-1).includes(text));
+    }
+    assert.equal(calls.length, 2);
 });
 
 test("the first question cannot end an interview and a follow-up stays on the same topic", async t => {

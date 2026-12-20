@@ -87,17 +87,29 @@ exports.startInterview = async (req, res) => {
         const { interviewType, role, experience, difficulty, company } = settings;
         let resumeText = "";
         if (interviewType === "Resume") {
-            if (req.file?.buffer.subarray(0, 5).toString() !== "%PDF-") {
-                return res.status(400).json({ success: false, message: "Upload your resume as a PDF." });
+            // The web client reads PDFs locally so the candidate can correct OCR
+            // and remove contact details. Keep multipart uploads for older clients.
+            if (req.file) {
+                if (settings.resumeText !== undefined || req.file.buffer?.subarray(0, 5).toString() !== "%PDF-") {
+                    return res.status(400).json({ success: false, message: "Upload a PDF or paste your resume text." });
+                }
+                try {
+                    const data = await pdf(req.file.buffer);
+                    resumeText = data.text.trim();
+                } catch {
+                    return res.status(400).json({ success: false, message: "This PDF could not be read. Use an unlocked PDF or paste your resume text." });
+                }
+                if (!resumeText) {
+                    return res.status(400).json({ success: false, message: "This PDF has no selectable text. Reopen the resume form for text recognition or paste your resume text." });
+                }
+            } else if (hasText(settings.resumeText)) {
+                resumeText = settings.resumeText.trim();
             }
-            try {
-                const data = await pdf(req.file.buffer);
-                resumeText = data.text.trim();
-            } catch {
-                return res.status(400).json({ success: false, message: "This PDF could not be read. Upload an unlocked, text-based PDF." });
+            if (!resumeText) {
+                return res.status(400).json({ success: false, message: "Choose a readable PDF or paste your resume text." });
             }
-            if (!resumeText || resumeText.length > 20000) {
-                return res.status(400).json({ success: false, message: "Use a PDF with selectable text and at most 20,000 characters." });
+            if (resumeText.length > 20000) {
+                return res.status(400).json({ success: false, message: "Shorten your resume to 20,000 characters or fewer." });
             }
         }
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import ResumeDraft from "../components/ResumeDraft";
 import InterviewMode from "../components/InterviewMode";
+import ResumeInput from "../components/ResumeInput";
 import { api, requestError, serviceUnavailable } from "../config";
 import { builtInInterview } from "../coding/interviewQuestions";
 import { formats } from "../interviews";
@@ -33,11 +34,14 @@ export default function Interview() {
     difficulty: "Medium", totalQuestions: 10, ...state?.settings,
   }));
   const [answerMode, setAnswerMode] = useState("text");
-  const [resume, setResume] = useState(null);
+  const [resume, setResume] = useState({ text: "", reading: false });
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [replaceDraft, setReplaceDraft] = useState(false);
   const technical = settings.interviewType === "Technical";
+  const isResume = settings.interviewType === "Resume";
+  const resumeText = resume.text.trim();
+  const resumePending = isResume && (resume.reading || !resumeText || resumeText.length > 20000);
   const profile = companyProfiles[settings.company];
   const reading = (settings.interviewType === "HR" || settings.interviewType === "Resume")
     ? profile?.valuesUrl || profile?.url : profile?.url;
@@ -49,7 +53,7 @@ export default function Interview() {
   function change(event) {
     const { name, value, checked } = event.target;
     setError(null);
-    if (name === "interviewType") setResume(null);
+    if (name === "interviewType") setResume({ text: "", reading: false });
     const changes = { [name]: name === "totalQuestions" ? Number(value) : name === "adaptive" ? checked : value };
     if ((name === "interviewType" && !settings.company) || (name === "company" && !value && !technical)) changes.role = "";
     setSettings(prev => ({ ...prev, ...changes }));
@@ -67,23 +71,14 @@ export default function Interview() {
 
   async function start(event) {
     event.preventDefault();
-    if (request.current || (draft && !replaceDraft)) return;
-    if (resume?.size > 5 * 1024 * 1024) {
-      setError({ message: "Choose a PDF that is 5 MB or smaller." });
-      return;
-    }
+    if (request.current || resumePending || (draft && !replaceDraft)) return;
     const controller = new AbortController();
     request.current = controller;
     setError(null);
     setLoading(true);
     let failure;
     try {
-      let body = settings;
-      if (resume) {
-        body = new FormData();
-        for (const [key, value] of Object.entries(settings)) body.set(key, value);
-        body.set("resume", resume);
-      }
+      const body = isResume ? { ...settings, resumeText } : settings;
       const { data } = await api.post("/interview/start", body, {
         signal: controller.signal,
       });
@@ -164,14 +159,10 @@ export default function Interview() {
               <small>Original InterviewIQ questions for unofficial practice.</small>
             </div>
           )}
-          {settings.interviewType === "Resume" && (
-            <div className="resume-input">
-              <label className="field-label" htmlFor="resume">Resume PDF</label>
-              <input id="resume" required type="file" accept=".pdf,application/pdf" aria-describedby="resume-help"
-                onChange={event => { setError(null); setResume(event.target.files[0]); }} />
-              <p id="resume-help">Use a text PDF up to 5 MB and 20,000 characters. The extracted text goes to Gemini and stays in this tab with your draft. Remove contact details you don’t want to share.</p>
-            </div>
-          )}
+          {isResume && <ResumeInput text={resume.text} onChange={(text, reading = false) => {
+            setError(null);
+            setResume({ text, reading });
+          }} />}
           <div className="setup-pair">
             {select("experience", "Experience", experienceLevels)}
             {select("difficulty", settings.adaptive ? "Starting difficulty" : "Difficulty", difficultyLevels)}
@@ -214,8 +205,8 @@ export default function Interview() {
             </label>
           )}
           {error && <p className="error" role="alert">{error.message}</p>}
-          <button className="ink-link" disabled={loading || (draft && !replaceDraft)}>
-            {loading ? "Preparing your first question…" : settings.adaptive ? "Start adaptive interview →" : "Start interview →"}
+          <button className="ink-link" disabled={loading || resumePending || (draft && !replaceDraft)}>
+            {resume.reading ? "Reading your resume…" : loading ? "Preparing your first question…" : settings.adaptive ? "Start adaptive interview →" : "Start interview →"}
           </button>
           {loading && <button type="button" className="quiet stop-waiting" onClick={() => request.current?.abort()}>
             Stop waiting

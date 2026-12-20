@@ -28,6 +28,12 @@
 .setup-length p.error { color: #972f19; }
 .setup-length .ink-link { width: 100%; }
 .resume-input input { max-width: 100%; margin-bottom: 8px; }
+.resume-input input::file-selector-button { background: var(--sheet); border: 1px solid var(--ink); color: var(--ink); cursor: pointer; padding: 8px 14px; border-radius: 3px; font: 500 15px var(--sans); margin-right: 12px; }
+.resume-input [role="status"]:not(:empty) { margin-top: 12px; border-left: 3px solid var(--accent); padding: 8px 12px; background: #e8eadf; font-size: 15px; line-height: 1.5; }
+.resume-input .error { color: var(--accent-dark); margin-top: 8px; }
+.resume-label { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 18px; }
+.resume-label span { color: var(--muted); font: 13px var(--mono); }
+.resume-input textarea { min-height: 108px; padding: 10px 14px; margin-bottom: 8px; }
 .resume-strip { padding: 20px 24px; margin-top: 22px; border-left: 3px solid var(--accent); background: #e7eadc; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .draft-label { display: block; margin-bottom: 6px; color: var(--accent-dark); text-transform: uppercase; letter-spacing: .08em; font: 600 12px/1.4 var(--mono); }
 .resume-strip strong { font: 500 25px/1.2 var(--serif); overflow-wrap: anywhere; }
