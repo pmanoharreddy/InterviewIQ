@@ -51,6 +51,12 @@ export function writeDraft(userId, session, previous, browser = window) {
 
 export function persistDraft(userId, session, previous, browser = window) {
   const storage = writeDraft(userId, session, previous, browser);
+  // A private draft takes precedence over a browser draft kept by another
+  // tab. Clearing it must give the same result as reopening the journal.
+  if (!session && storage === "tab") {
+    const kept = read(userId, browser, true);
+    if (kept) return { draft: kept, storage: "browser" };
+  }
   if (session?.keepOnDevice && storage !== "browser") {
     const draft = { ...session, keepOnDevice: false };
     const fallback = writeDraft(userId, draft, previous, browser);

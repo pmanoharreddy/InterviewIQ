@@ -118,11 +118,61 @@ test("simultaneous retries share one scorecard, while other accounts and intervi
     assert.ok(schema.properties.topicScores.items.properties.topic.enum.includes("Teamwork"));
 });
 
+test("a retry with changed answers never pairs those answers with the original score", async t => {
+    const user = { id: new Types.ObjectId().toString() };
+    const interviewId = new Types.ObjectId().toString();
+    const saved = { ...report, conversation: [{ ...turn, followUp: false }] };
+    const find = t.mock.method(Interview.collection, "findOne", (filter, options) =>
+        options.projection.conversation ? saved : report);
+    const ai = t.mock.method(globalThis, "fetch", assert.fail);
+    const submit = async conversation => {
+        const res = response();
+        await evaluateInterview({ user, body: { ...settings, interviewId, conversation } }, res);
+        return res;
+    };
+    const retry = await submit([turn]);
+    assert.equal(retry.code, 200);
+    assert.deepEqual(retry.body.result, report);
+    for (const turns of [[{ ...turn, answer: "A different answer" }], [{ ...turn, question: "Different question?" }], [turn, turn]]) {
+        const conflict = await submit(turns);
+        assert.equal(conflict.code, 409);
+        assert.equal(conflict.body.code, "INTERVIEW_ANSWERS_CONFLICT");
+        assert.equal(conflict.body.result, undefined);
+        assert.ok(Types.ObjectId.isValid(conflict.body.separateReportId));
+        assert.notEqual(String(conflict.body.separateReportId), interviewId);
+    }
+    // An older record without an answer transcript cannot prove a match either.
+    delete saved.conversation;
+    assert.equal((await submit([turn])).code, 409);
+    assert.equal(find.mock.callCount(), 5);
+    assert.equal(ai.mock.callCount(), 0);
+});
+
+test("two tabs sharing a pending evaluation only receive feedback for matching answers", async t => {
+    const user = { id: new Types.ObjectId().toString() };
+    const interviewId = new Types.ObjectId().toString();
+    t.mock.method(Interview.collection, "findOne", () => null);
+    const write = t.mock.method(Interview.collection, "findOneAndUpdate", (filter, update, options) =>
+        options.projection.conversation ? { ...report, conversation: update.$setOnInsert.conversation } : report);
+    const ai = t.mock.method(globalThis, "fetch", () => generated(JSON.stringify(report)));
+    const first = response(), second = response();
+    await Promise.all([first, second].map((res, i) => evaluateInterview({ user,
+        body: { ...settings, interviewId, conversation: [i ? { ...turn, answer: "My own answer." } : turn] },
+    }, res)));
+    assert.equal(first.code, 200);
+    assert.equal(first.body.result.conversation, undefined);
+    assert.equal(second.code, 409);
+    assert.equal(second.body.code, "INTERVIEW_ANSWERS_CONFLICT");
+    assert.equal(ai.mock.callCount(), 1);
+    assert.equal(write.mock.callCount(), 1);
+});
+
 test("failed scoring leaves no pending job or partial report and a manual retry can finish", async t => {
     const user = { id: new Types.ObjectId().toString() };
     const body = { ...settings, interviewId: new Types.ObjectId().toString(), conversation: [turn] };
     t.mock.method(Interview.collection, "findOne", () => null);
-    const write = t.mock.method(Interview.collection, "findOneAndUpdate", () => report);
+    const write = t.mock.method(Interview.collection, "findOneAndUpdate", (_, update) =>
+        ({ ...report, conversation: update.$setOnInsert.conversation }));
     let attempts = 0;
     t.mock.method(globalThis, "fetch", () => ++attempts <= 2
         ? Response.json({ error: { message: "Busy" } }, { status: 503 })

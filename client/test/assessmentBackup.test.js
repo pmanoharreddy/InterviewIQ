@@ -16,6 +16,18 @@ function tab() {
   } };
 }
 
+test("refreshing with oversized code restores the last valid version and other unsent changes", () => {
+  const browser = tab();
+  const initial = { ...attempt, answers: [...attempt.answers, ...answer("other")] };
+  const getBackup = () => assessmentBackup("owner", initial, browser);
+  const queue = draftQueue(initial, assert.fail, getBackup());
+  const tooLong = answer("x".repeat(12001));
+  assert.equal(queue.edit([...tooLong, ...answer("other")]), false);
+  assert.equal(queue.dirty(), false);
+  assert.equal(queue.edit([...tooLong, ...answer("edited")]), true);
+  assert.deepEqual(getBackup().restored, [...answer("original"), ...answer("edited")]);
+});
+
 test("unsent code, languages and flags survive a refresh before the first network call", async () => {
   const browser = tab();
   const getBackup = () => assessmentBackup("owner", attempt, browser);

@@ -212,7 +212,7 @@ const pendingReports = new Map();
 async function scoreAndSave(user, { interviewId, conversation, interviewType, role, company, experience,
     difficulty, totalQuestions, adaptive, focus }) {
     const filter = { _id: interviewId || new Types.ObjectId(), user };
-    const scoreFields = evaluationFields.join(" ") + " company companyNote topicScores adaptive focus createdAt -_id";
+    const scoreFields = evaluationFields.join(" ") + " company companyNote topicScores adaptive focus createdAt conversation -_id";
     const existing = interviewId && await Interview.findOne(filter).select(scoreFields).lean();
     if (existing) return { interviewId, result: existing };
 
@@ -277,7 +277,20 @@ exports.evaluateInterview = async (req, res) => {
 
         const { interviewId: id, result } = await reportFor(req.user.id, req.body);
         if (!result) return res.status(409).json({ success: false, message: "This session could not be saved." });
-        return res.json({ success: true, interviewId: id, result });
+        // A retry or a second tab can share the same job. Check each caller's
+        // answers without changing the shared result or echoing the transcript.
+        const { conversation: savedTurns, ...scorecard } = result;
+        if (!Array.isArray(savedTurns) || savedTurns.length !== conversation.length ||
+            savedTurns.some((turn, index) => turn?.question !== conversation[index].question ||
+                turn.answer !== conversation[index].answer)) {
+            return res.status(409).json({
+                success: false,
+                code: "INTERVIEW_ANSWERS_CONFLICT",
+                separateReportId: new Types.ObjectId(),
+                message: "The saved report could not be matched to these answers.",
+            });
+        }
+        return res.json({ success: true, interviewId: id, result: scorecard });
     } catch (error) {
         return interviewError(res, error, "Failed to evaluate interview.");
     }

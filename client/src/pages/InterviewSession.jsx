@@ -4,7 +4,7 @@ import { FiBookOpen, FiChevronDown, FiMic, FiPause, FiRadio, FiSquare, FiVolume2
 import InterviewMode from "../components/InterviewMode";
 import { useInterviewVoice } from "../useInterviewVoice";
 import { api, requestError } from "../config";
-import { questionHistory, settingsFor, titleFor } from "../interviews";
+import { questionHistory, requestFeedback, settingsFor, titleFor } from "../interviews";
 import { practiceTarget } from "../companies";
 import { activeCode, interviewAnswer, interviewProblem } from "../coding/solution";
 import { nextBuiltInQuestion } from "../coding/interviewQuestions";
@@ -122,17 +122,17 @@ export default function InterviewSession() {
     if (answerMode === "voice") voice.read(currentQuestion);
   }
 
-  async function evaluate(turns, signal) {
+  async function evaluate(sessionToGrade, signal) {
     setStatus("Preparing feedback on your answers…");
-    const { data } = await api.post("/interview/evaluate", {
-      ...settings, interviewId, conversation: turns, focus,
-    }, { signal });
+    const { report, pending } = await requestFeedback(api, sessionToGrade, signal);
     signal.throwIfAborted();
-    if (!data.result) throw new Error("Missing feedback");
-    const reportId = data.interviewId || interviewId;
+    if (pending) {
+      saveDraft(pending);
+      return;
+    }
     // Keep the transcript out of browser history. Reloads read the saved report by ID.
-    setLatestReport({ ...data.result, ...settings, conversation: turns, _id: reportId });
-    setReportPath(reportId ? `/history/${reportId}` : "/interview-result");
+    setLatestReport(report);
+    setReportPath(report._id ? `/history/${report._id}` : "/interview-result");
     saveDraft(null);
   }
 
@@ -145,7 +145,7 @@ export default function InterviewSession() {
     setError("");
     try {
       if (evaluationPending) {
-        await evaluate(conversation, controller.signal);
+        await evaluate(session, controller.signal);
         return;
       }
       let data;
@@ -168,9 +168,10 @@ export default function InterviewSession() {
       const turns = [...conversation, { question: currentQuestion, answer: submission, questionNumber, followUp,
         ...(settings.adaptive && { difficulty: currentDifficulty }) }];
       if (data.type === "END_INTERVIEW") {
-        saveDraft({ ...session, conversation: turns, answer: "", evaluationPending: true,
-          coding: undefined, previousCode: undefined, samples: undefined });
-        await evaluate(turns, controller.signal);
+        const pending = { ...session, conversation: turns, answer: "", evaluationPending: true,
+          coding: undefined, previousCode: undefined, samples: undefined };
+        saveDraft(pending);
+        await evaluate(pending, controller.signal);
         return;
       }
       if (!data.nextQuestion || !["NEXT_QUESTION", "FOLLOW_UP"].includes(data.type)) {
@@ -285,6 +286,12 @@ export default function InterviewSession() {
         )}
       </div>
       <form id="session-response" onSubmit={submit}>
+        {evaluationPending && session.separateReportId && (
+          <p role="status">
+            The saved report doesn’t match these answers. You can grade them separately.{" "}
+            <Link className="quiet" to={`/history/${interviewId}`}>View original report</Link>
+          </p>
+        )}
         {error && <p role="alert" className="error">{error}</p>}
         <div className="submit-row">
           <div className="save-options">
@@ -303,7 +310,7 @@ export default function InterviewSession() {
             </button>
           ) : (
             <button className="ink-link" disabled={!canSubmit}>
-              {evaluationPending ? "Get feedback" : "Submit answer →"}
+              {!evaluationPending ? "Submit answer →" : session.separateReportId ? "Grade separately →" : "Get feedback"}
             </button>
           )}
         </div>

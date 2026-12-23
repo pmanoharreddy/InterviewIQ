@@ -322,7 +322,8 @@ test("a rate-limited evaluation exposes only the wait time and can be retried sa
     const replies = [Response.json({ error }, { status: 429 }), modelResponse(evaluation)];
     const ai = t.mock.method(globalThis, "fetch", () => replies.shift());
     t.mock.method(Interview.collection, "findOne", () => null);
-    const write = t.mock.method(Interview.collection, "findOneAndUpdate", () => evaluation);
+    const write = t.mock.method(Interview.collection, "findOneAndUpdate", (_, update) =>
+        ({ ...evaluation, conversation: update.$setOnInsert.conversation }));
     const failed = response();
     await evaluateInterview(req, failed);
     assert.equal(failed.code, 429);
@@ -437,7 +438,7 @@ test("feedback keeps question numbers and follow-ups and drops misaligned notes"
     const records = [];
     t.mock.method(Interview.collection, "findOneAndUpdate", (filter, update) => {
         records.push(update.$setOnInsert);
-        return evaluation;
+        return { ...evaluation, conversation: update.$setOnInsert.conversation };
     });
     for (let i = 0; i < 3; i++) {
         const res = response();
@@ -477,7 +478,7 @@ test("a retry returns the saved evaluation and an incomplete scorecard is never 
         assert.equal(String(filter._id), interviewId);
         assert.equal(options.upsert, true);
         assert.equal(update.$setOnInsert.conversation.length, 1);
-        saved = Object.fromEntries(Object.keys(evaluation).map(key => [key, update.$setOnInsert[key]]));
+        saved = Object.fromEntries([...Object.keys(evaluation), "conversation"].map(key => [key, update.$setOnInsert[key]]));
         return saved;
     });
     for (let attempt = 0; attempt < 2; attempt++) {

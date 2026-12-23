@@ -2,9 +2,9 @@ import { useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { titleFor } from "../interviews";
 
-export default function ResumeDraft() {
+export default function ResumeDraft({ disabled = false }) {
   const { draft, saveDraft, storage } = useOutletContext();
-  const [confirming, setConfirming] = useState(false);
+  const [discardTarget, setDiscardTarget] = useState(null);
   if (!draft) return null;
   return (
     <section className="resume-strip" aria-label="Unfinished interview">
@@ -17,15 +17,15 @@ export default function ResumeDraft() {
             storage === "memory" ? "Unsaved · Keep this page open" : "This tab only"}</p>
       </div>
       <div className="draft-actions">
-        {confirming ? (
+        {discardTarget === draft ? (
           <>
             <span role="alert">Remove this draft and its answers{draft.keepOnDevice ? " from this browser" : " from this tab"}?</span>
-            <button type="button" className="quiet" onClick={() => setConfirming(false)}>Keep draft</button>
-            <button type="button" className="quiet" onClick={() => { setConfirming(false); saveDraft(null); }}>Yes, discard</button>
+            <button type="button" className="quiet" onClick={() => setDiscardTarget(null)}>Keep draft</button>
+            <button type="button" className="quiet" disabled={disabled} onClick={() => { setDiscardTarget(null); saveDraft(null); }}>Yes, discard</button>
           </>
         ) : (
           <>
-            <button type="button" className="quiet" onClick={() => setConfirming(true)}>Discard</button>
+            <button type="button" className="quiet" disabled={disabled} onClick={() => setDiscardTarget(draft)}>Discard</button>
             <Link className="quiet" to="/interview/session">{draft.evaluationPending ? "Get feedback →" : "Resume interview →"}</Link>
           </>
         )}

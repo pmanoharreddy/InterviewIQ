@@ -3,7 +3,7 @@ import { languages } from "./solution.js";
 const prefix = userId => "interviewiq:assessment:" + userId + ":";
 const keys = ["language", "flagged", ...Object.keys(languages)];
 
-function sameAnswers(a, b) {
+export function sameAnswers(a, b) {
   return a?.length === b.length && b.every((answer, i) =>
     keys.every(key => a[i]?.[key] === answer[key]));
 }

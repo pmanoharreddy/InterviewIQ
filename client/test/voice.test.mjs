@@ -79,6 +79,20 @@ test("interim text is replaced, final corrections after stop are kept, and a sec
   assert.equal(answers.at(-1), "My example. I worked with our team. Then we shipped.");
 });
 
+test("retracted interim speech restores exactly the typed answer, including an empty answer", () => {
+  for (const prefix of ["", "Keep this. "]) {
+    const { listen, answers, states } = setup();
+    const mic = listen(prefix);
+    mic.emit("wrong guess");
+    mic.emit();
+    mic.emit(" ");
+    mic.onend();
+    assert.deepEqual(answers, [prefix + "wrong guess", prefix]);
+    assert.equal(states.at(-1).phase, "idle");
+    assert.match(states.at(-1).notice, /No speech/);
+  }
+});
+
 test("changing mode or leaving discards late speech events without touching typed text", () => {
   const { voice, answers, states, listen } = setup();
   const previous = listen("Notes");

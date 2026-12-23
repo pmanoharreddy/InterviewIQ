@@ -129,8 +129,7 @@ export default function AssessmentSession({ attempt, onChange }) {
     if (next.language === draft.language && next.flagged === draft.flagged &&
       next[next.language] === draft[draft.language]) return;
     const snapshot = answersFor(changed, problems);
-    if (lengthError(snapshot)) return;
-    queue.edit(snapshot);
+    if (!queue.edit(snapshot)) return;
     if (navigator.onLine === false) return save();
     setSaveState("Saving…");
     if (seconds <= 3) save();
@@ -211,7 +210,8 @@ export default function AssessmentSession({ attempt, onChange }) {
           {!saveError && !tooLong && <span className="assessment-sync" role="status">{saveState}</span>}
         </div>
         {backup.unsynced && <UnsyncedAnswers answers={backup.unsynced} />}
-        {tooLong && <p role="alert">Saving paused. {tooLong}</p>}
+        {tooLong && <p role="alert">{tooLong} Code over the limit stays in this editor only.
+          Other answers still save. If time expires, only the last saved versions count.</p>}
         {saveError && <p role="alert">{saveState}{" "}
           {queue.backedUp() ? "A copy is saved in this tab. Only changes received before time runs out count." :
             "Keep this page open. Your changes are only in memory."}{" "}

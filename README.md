@@ -4,6 +4,8 @@ Practice an interview, review the reasoning behind your answers, and try a stron
 
 [Website](https://interviewiq-mu.vercel.app/) · [API](https://interviewiq-nzf2.onrender.com/) · [Repository](https://github.com/pmanoharreddy/InterviewIQ)
 
+The [engineering interview guide](docs/INTERVIEW_GUIDE.md) walks through the architecture, adaptive question flow, browser code runners and assessment grading. It includes worked examples, practice questions and a three-minute demo.
+
 ## Quick practice
 
 Open `/practice` to try eight sample questions without an account or a running backend. Choose a question, draft an answer, then compare it with an example and a checklist. Written answers and checklists stay in memory while you switch questions or visit the coding editor. Refreshing or leaving both practice pages clears them.

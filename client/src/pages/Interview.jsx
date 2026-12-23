@@ -37,7 +37,8 @@ export default function Interview() {
   const [resume, setResume] = useState({ text: "", reading: false });
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [replaceDraft, setReplaceDraft] = useState(false);
+  const [replaceTarget, setReplaceTarget] = useState(null);
+  const replaceDraft = Boolean(draft && replaceTarget === draft);
   const technical = settings.interviewType === "Technical";
   const isResume = settings.interviewType === "Resume";
   const resumeText = resume.text.trim();
@@ -124,7 +125,7 @@ export default function Interview() {
   return (
     <main className="setup wrap">
       <div className="spread-heading"><h1>New interview</h1><Link className="quiet" to="/dashboard">Back to journal</Link></div>
-      <ResumeDraft />
+      <ResumeDraft disabled={loading} />
       <form onSubmit={start}>
         <fieldset disabled={loading} className="setup-fields">
           <legend>What would you like to practice?</legend>
@@ -201,7 +202,7 @@ export default function Interview() {
           {draft && (
             <label className="replace-draft">
               <input type="checkbox" required checked={replaceDraft} disabled={loading}
-                onChange={event => setReplaceDraft(event.target.checked)} />
+                onChange={event => setReplaceTarget(event.target.checked ? draft : null)} />
               Replace my unfinished interview when this one starts
             </label>
           )}

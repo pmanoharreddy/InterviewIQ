@@ -110,7 +110,8 @@ export function createInterviewVoice(browser, onState) {
       recognition.onresult = event => {
         if (mic !== recognition) return;
         const text = transcript(prefix, event.results);
-        if (text === last || text === prefix) return;
+        // Recognition can withdraw every interim word in a later event.
+        if (text === last) return;
         last = text;
         onAnswer(text);
         if (text.length >= 12000) stop();

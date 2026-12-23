@@ -24,6 +24,30 @@ export function settingsFor(interview) {
     ...(interview.adaptive === true && { adaptive: true }) };
 }
 
+export async function requestFeedback(api, session, signal) {
+  const settings = settingsFor(session);
+  const interviewId = session.separateReportId || session.interviewId;
+  const { conversation } = session;
+  const focus = settings.adaptive ? session.focus : undefined;
+  try {
+    const { data } = await api.post("/interview/evaluate", {
+      ...settings, interviewId, conversation, focus,
+    }, { signal });
+    signal.throwIfAborted();
+    if (!data.result) throw new Error("Missing feedback");
+    return { report: { ...data.result, ...settings, conversation, _id: data.interviewId || interviewId } };
+  } catch (error) {
+    signal.throwIfAborted();
+    const conflict = error.response?.data;
+    if (error.response?.status === 409 && conflict?.code === "INTERVIEW_ANSWERS_CONFLICT" &&
+        typeof conflict.separateReportId === "string" && /^[a-f\d]{24}$/i.test(conflict.separateReportId)) {
+      // Persist a stable ID before offering a separate evaluation, even across reloads.
+      return { pending: { ...session, separateReportId: conflict.separateReportId } };
+    }
+    throw error;
+  }
+}
+
 // Match the history the interviewer actually uses for the next question.
 // Keep the complete transcript in the draft for the final scorecard.
 export function questionHistory(turns) {

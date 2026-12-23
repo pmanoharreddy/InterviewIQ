@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { browserKey, clearDrafts, persistDraft, readDraft, writeDraft } from "../src/draftStorage.js";
-import { settingsFor } from "../src/interviews.js";
+import { requestFeedback, settingsFor } from "../src/interviews.js";
 
 function storage() {
   const values = new Map();
@@ -16,6 +16,39 @@ const draft = {
   interviewType: "DSA", interviewId: "i1", firstQuestion: "Find a duplicate.",
   answer: "I would use a set.", coding: { python: "def solve(x):\n    return None" },
 };
+
+test("conflicting feedback keeps this tab's answers and uses a stable ID only on explicit retry", async () => {
+  const tab = { localStorage: storage(), sessionStorage: storage() };
+  const session = { ...draft, evaluationPending: true, interviewType: "Resume", resumeText: "Private details",
+    conversation: [{ question: "Describe your role.", answer: "I built the editor." }] };
+  const separateReportId = "12345678901234567890abcd";
+  const signal = new AbortController().signal;
+  const attempts = [];
+  const api = { async post(path, body) {
+    assert.equal(path, "/interview/evaluate");
+    assert.deepEqual(body.conversation, session.conversation);
+    assert.equal(body.resumeText, undefined);
+    attempts.push(body.interviewId);
+    if (attempts.length === 1) {
+      throw Object.assign(new Error("Conflict"), { response: { status: 409,
+        data: { code: "INTERVIEW_ANSWERS_CONFLICT", separateReportId } } });
+    }
+    if (attempts.length === 2) throw new Error("Connection lost");
+    return { data: { result: { overallScore: 84 } } };
+  } };
+  const { pending, report } = await requestFeedback(api, session, signal);
+  assert.equal(report, undefined);
+  assert.deepEqual(attempts, [draft.interviewId]);
+  assert.deepEqual(pending, { ...session, separateReportId });
+  persistDraft("u1", pending, session, tab);
+  await assert.rejects(requestFeedback(api, readDraft("u1", tab), signal), /Connection lost/);
+  const retry = await requestFeedback(api, readDraft("u1", tab), signal);
+  assert.deepEqual(attempts, [draft.interviewId, separateReportId, separateReportId]);
+  assert.equal(retry.report._id, separateReportId);
+  assert.equal(retry.report.overallScore, 84);
+  assert.deepEqual(retry.report.conversation, session.conversation);
+  assert.equal(retry.report.resumeText, undefined);
+});
 
 test("adaptive drafts resume at the current level while a new round reuses only the starting settings", () => {
   const tab = { localStorage: storage(), sessionStorage: storage() };
@@ -93,6 +126,20 @@ test("a full browser store falls back to a recoverable tab copy", () => {
   assert.equal(saved.storage, "tabFallback");
   assert.equal(saved.draft.keepOnDevice, false);
   assert.deepEqual(readDraft("u1", tab), saved.draft);
+});
+
+test("finishing a private draft reveals the other interview kept in the browser without a reload", () => {
+  const tab = { localStorage: storage(), sessionStorage: storage() };
+  const other = { ...tab, sessionStorage: storage() };
+  const kept = { ...draft, keepOnDevice: true };
+  const privateDraft = { ...draft, interviewType: "Resume", interviewId: "private", resumeText: "Local only" };
+  persistDraft("u1", privateDraft, null, tab);
+  persistDraft("u1", kept, null, other);
+  assert.deepEqual(readDraft("u1", tab), privateDraft);
+  assert.deepEqual(persistDraft("u1", null, privateDraft, tab), { draft: kept, storage: "browser" });
+  assert.deepEqual(readDraft("u1", tab), kept);
+  assert.equal(persistDraft("u1", null, kept, tab).draft, null);
+  assert.equal(readDraft("u1", other), null);
 });
 
 test("invalid records and unavailable storage do not prevent practice", () => {

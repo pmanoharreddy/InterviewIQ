@@ -1,5 +1,8 @@
 import { languages, problemInputs, starter } from "./solution.js";
 import { runCases } from "./run.js";
+import { sameAnswers } from "./assessmentBackup.js";
+
+const solutionLimit = 12000;
 
 export function clockText(seconds) {
   const minutes = Math.floor(seconds / 60);
@@ -26,7 +29,7 @@ export function attempted(answer) {
 
 export function lengthError(answers) {
   for (const [index, answer] of answers.entries()) {
-    const language = Object.keys(languages).find(lang => answer[lang]?.length > 12000);
+    const language = Object.keys(languages).find(lang => answer[lang]?.length > solutionLimit);
     if (language) return "Shorten the " + languages[language] + " solution for problem " + (index + 1) + " to 12,000 characters.";
   }
   return "";
@@ -72,8 +75,24 @@ export function draftQueue(initial, persist, backup) {
 
   return {
     edit(answers) {
+      // Keep the last valid source for just the oversized language, even
+      // if that version is still waiting for its first save.
+      if (lengthError(answers)) {
+        answers = answers.map((answer, i) => {
+          const next = { ...answer };
+          for (const language of Object.keys(languages)) {
+            if (answer[language]?.length > solutionLimit) {
+              if (latest[i][language] === undefined) delete next[language];
+              else next[language] = latest[i][language];
+            }
+          }
+          return next;
+        });
+        if (sameAnswers(latest, answers)) return false;
+      }
       latest = answers;
       checkpoint();
+      return true;
     },
     backedUp() { return backedUp; },
     dirty() { return !locked && Boolean(pending || latest !== saved); },

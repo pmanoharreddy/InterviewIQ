@@ -27,6 +27,26 @@ test("only code, language and flags are saved, with blank and restored solutions
   assert.equal(attempted(draft), true);
 });
 
+test("an oversized solution does not prevent saving other problems, flags and languages", async () => {
+  const writes = [];
+  const q = draftQueue({ answers: [draft, draft], revision: 4 }, async body => {
+    writes.push(body);
+    return { revision: body.revision + 1 };
+  });
+  const oversized = "x".repeat(12001);
+  const valid = { ...draft, javascript: "function solve() {return 2}" };
+  q.edit([valid, draft]);
+  const invalid = { ...valid, javascript: oversized, language: "python", python: "def solve(x): return 3", flagged: false };
+  const next = { ...draft, javascript: "function solve() {return 4}" };
+  q.edit([invalid, { ...next, java: oversized }]);
+  await q.flush();
+  assert.deepEqual(writes, [{ revision: 4, answers: [{ ...invalid, javascript: valid.javascript }, next] }]);
+  assert.equal(invalid.javascript, oversized);
+  const fixed = { ...invalid, javascript: "x".repeat(12000) };
+  q.edit([fixed, next]);
+  assert.deepEqual((await q.submission()).body, { revision: 5, answers: [fixed, next] });
+});
+
 test("concurrent autosaves coalesce without losing edits on submission", async () => {
   const requests = [];
   const q = draftQueue({ answers: [], revision: 5 }, async body => {
